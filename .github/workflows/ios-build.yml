@@ -24,8 +24,10 @@ jobs:
           ID=$(gh api "repos/$GITHUB_REPOSITORY/releases" --jq '.[] | select(.name=="iOS Xcode project (build input)") | .assets[] | select(.name=="NeonShift-iOS-Xcode.zip") | .id' | head -n1)
           echo "asset id: $ID"
           gh api -H "Accept: application/octet-stream" "repos/$GITHUB_REPOSITORY/releases/assets/$ID" > NeonShift-iOS-Xcode.zip
-          unzip -q NeonShift-iOS-Xcode.zip -d xcode
+          # zip made on Windows uses backslashes; unzip converts them but exits with code 1 (warning)
+          unzip -q NeonShift-iOS-Xcode.zip -d xcode || [ $? -eq 1 ]
           ls xcode | head
+          test -d xcode/Unity-iPhone.xcodeproj
 
       - name: Fix permissions lost on Windows export
         working-directory: xcode
