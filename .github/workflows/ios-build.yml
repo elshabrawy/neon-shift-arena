@@ -32,6 +32,8 @@ jobs:
       - name: Fix permissions lost on Windows export
         working-directory: xcode
         run: |
+          # a zip made on Windows carries no Unix modes: even folders come out non-traversable
+          chmod -R 755 .
           find . -name "*.sh" -exec chmod +x {} \;
           chmod +x MapFileParser* 2>/dev/null || true
           # every macOS tool shipped inside the IL2CPP deploy folders (il2cpp, il2cpp-compile, bee_backend, ...)
