@@ -109,6 +109,85 @@ namespace NeonShift.EditorTools
             if (report.summary.result != UnityEditor.Build.Reporting.BuildResult.Succeeded) EditorApplication.Exit(1);
         }
 
+        public const string Version = "1.0.0";
+        public const int BuildNumber = 5;
+
+        /// <summary>Signed Android App Bundle for Google Play. Reads ../keys/keystore.txt (kept out of git).</summary>
+        [MenuItem("Neon Shift/Build Android Release (AAB for Play Store)")]
+        public static void BuildAndroidRelease()
+        {
+            var t = NamedBuildTarget.Android;
+            string keysDir = System.IO.Path.GetFullPath("../keys");
+            var kv = new System.Collections.Generic.Dictionary<string, string>();
+            foreach (var line in File.ReadAllLines(System.IO.Path.Combine(keysDir, "keystore.txt")))
+            {
+                int i = line.IndexOf('=');
+                if (i > 0) kv[line.Substring(0, i).Trim()] = line.Substring(i + 1).Trim();
+            }
+            PlayerSettings.SetApplicationIdentifier(t, "com.neonshift.arena");
+            PlayerSettings.SetScriptingBackend(t, ScriptingImplementation.IL2CPP);
+            PlayerSettings.SetManagedStrippingLevel(t, ManagedStrippingLevel.Low);
+            PlayerSettings.Android.targetArchitectures = AndroidArchitecture.ARM64 | AndroidArchitecture.ARMv7;
+            PlayerSettings.Android.minSdkVersion = AndroidSdkVersions.AndroidApiLevel24;
+            PlayerSettings.Android.targetSdkVersion = AndroidSdkVersions.AndroidApiLevelAuto;
+            PlayerSettings.Android.forceInternetPermission = true;
+            PlayerSettings.bundleVersion = Version;
+            PlayerSettings.Android.bundleVersionCode = BuildNumber;
+            PlayerSettings.Android.useCustomKeystore = true;
+            PlayerSettings.Android.keystoreName = System.IO.Path.Combine(keysDir, kv["KEYSTORE"]);
+            PlayerSettings.Android.keystorePass = kv["PASSWORD"];
+            PlayerSettings.Android.keyaliasName = kv["ALIAS"];
+            PlayerSettings.Android.keyaliasPass = kv["PASSWORD"];
+            Landscape();
+            EditorUserBuildSettings.buildAppBundle = true;
+
+            var report = BuildPipeline.BuildPlayer(new BuildPlayerOptions
+            {
+                scenes = new[] { ScenePath },
+                locationPathName = $"Builds/Android/NeonShift-{Version}.aab",
+                target = BuildTarget.Android,
+            });
+            EditorUserBuildSettings.buildAppBundle = false;
+            Debug.Log("[NeonShift] Android release result: " + report.summary.result);
+            if (report.summary.result != UnityEditor.Build.Reporting.BuildResult.Succeeded) EditorApplication.Exit(1);
+        }
+
+        /// <summary>Exports the Xcode project. Final archive + App Store upload must be done on a Mac with Xcode.</summary>
+        [MenuItem("Neon Shift/Export iOS (Xcode project)")]
+        public static void BuildIOS()
+        {
+            var t = NamedBuildTarget.iOS;
+            PlayerSettings.SetApplicationIdentifier(t, "com.neonshift.arena");
+            PlayerSettings.bundleVersion = Version;
+            PlayerSettings.iOS.buildNumber = BuildNumber.ToString();
+            PlayerSettings.iOS.targetOSVersionString = "15.0";
+            PlayerSettings.iOS.targetDevice = iOSTargetDevice.iPhoneAndiPad;
+            PlayerSettings.iOS.appleEnableAutomaticSigning = true;
+            PlayerSettings.iOS.requiresFullScreen = true;
+            PlayerSettings.iOS.statusBarStyle = iOSStatusBarStyle.LightContent;
+            Landscape();
+            var icon = AssetDatabase.LoadAssetAtPath<Texture2D>(Res + "/icon.jpeg");
+            PlayerSettings.SetIcons(NamedBuildTarget.Unknown, new[] { icon }, IconKind.Any);
+
+            var report = BuildPipeline.BuildPlayer(new BuildPlayerOptions
+            {
+                scenes = new[] { ScenePath },
+                locationPathName = "Builds/iOS",
+                target = BuildTarget.iOS,
+            });
+            Debug.Log("[NeonShift] iOS export result: " + report.summary.result);
+            if (report.summary.result != UnityEditor.Build.Reporting.BuildResult.Succeeded) EditorApplication.Exit(1);
+        }
+
+        static void Landscape()
+        {
+            PlayerSettings.defaultInterfaceOrientation = UIOrientation.AutoRotation;
+            PlayerSettings.allowedAutorotateToLandscapeLeft = true;
+            PlayerSettings.allowedAutorotateToLandscapeRight = true;
+            PlayerSettings.allowedAutorotateToPortrait = false;
+            PlayerSettings.allowedAutorotateToPortraitUpsideDown = false;
+        }
+
         [MenuItem("Neon Shift/Build Windows")]
         public static void BuildWindows()
         {

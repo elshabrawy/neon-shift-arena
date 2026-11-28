@@ -24,3 +24,4 @@ host/data/
 host/*.log
 host/*.err
 host/playit.exe
+keys/
