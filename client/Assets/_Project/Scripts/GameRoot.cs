@@ -123,7 +123,11 @@ namespace NeonShift.Client
             _ui.OnDaily = () => StartMatch(MatchKind.Daily);
             _ui.OnTutorial = () => { _tutStep = 0; StartMatch(MatchKind.Tutorial); };
             _ui.OnLevel = (w, i) => { _world = w; _levelIndex = i; StartMatch(MatchKind.Campaign); };
-            _ui.OnOnline = host => { _net.Connect(host, (byte)Settings.Signature); _ui.OnlineStatus("searching"); };
+            _ui.OnOnline = host => { _net.FindMatch(host, Settings.Me); _ui.OnlineStatus("searching"); };
+            _ui.OnLeaderboard = () => _ui.ShowLeaderboard();
+            _ui.OnLbQuery = (kind, country) =>
+                _net.Request(Settings.ServerAddress, Settings.Me, NeonShift.Protocol.Lockstep.Query(kind, Settings.Today, country ? Settings.Country : ""));
+            _net.OnBoard = (kind, entries) => _ui.SetBoard(kind, entries);
             _ui.OnCancelOnline = () => _net.Stop();
             _ui.OnBackToMenu = ToMenu;
             _ui.OnRotL = () => Push(ActionType.LensLeft); _ui.OnRotR = () => Push(ActionType.LensRight);
@@ -164,7 +168,7 @@ namespace NeonShift.Client
         // flow
         void ToMenu()
         {
-            _net.Stop();
+            _net.LeaveMatch();
             _screen = Screen2.Menu;
             _sim = null;
             _board.gameObject.SetActive(false);
@@ -245,7 +249,7 @@ namespace NeonShift.Client
                     SplashCamera(-.6f);
                     _ui.MenuIdle();
                     if (_net.St == NetClient.State.Playing) StartMatch(MatchKind.Online);
-                    else if (_net.St == NetClient.State.Failed) { _ui.OnlineStatus("noServer"); _net.Stop(); }
+                    else if (_net.St == NetClient.State.Failed) { _ui.OnlineStatus("noServer"); _ui.LbStatus("noServer"); _net.Stop(); }
                     break;
                 case Screen2.Playing:
                     GameInput();
@@ -550,7 +554,7 @@ namespace NeonShift.Client
             _ui.SuddenDeath(false);
             Time.timeScale = 1;
             var me = _sim.Players[_me]; var rival = _sim.Players[1 - _me];
-            if (_kind == MatchKind.Online) _net.Stop();
+            if (_kind == MatchKind.Online) _net.LeaveMatch();
 
             switch (_kind)
             {
@@ -574,7 +578,13 @@ namespace NeonShift.Client
                     break;
                 }
                 case MatchKind.Daily:
-                    if (win) { Settings.DailyWon(Settings.Today, me.Drops); _voice.Say("level", true); }
+                    if (win)
+                    {
+                        Settings.DailyWon(Settings.Today, me.Drops); _voice.Say("level", true);
+                        var moves = new List<(byte, byte)>();
+                        foreach (var step in _log) if (step[0].Action == ActionType.Place) moves.Add((step[0].X, step[0].Z));
+                        _net.Request(Settings.ServerAddress, Settings.Me, NeonShift.Protocol.Lockstep.DailySubmit(Settings.Today, moves));
+                    }
                     else _voice.Say("lose", true);
                     _ui.Over(win ? "levelClear" : "failed", win ? Neon.Cyan : Neon.Magenta,
                              Loc.F("dailyInfo", Settings.DailyBest(Settings.Today), Settings.Streak), win ? _level.Stars(me.Drops) : 0,

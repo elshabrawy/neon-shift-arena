@@ -19,3 +19,8 @@ create.log
 server/data/
 host/playit*
 
+host/server/
+host/data/
+host/*.log
+host/*.err
+host/playit.exe

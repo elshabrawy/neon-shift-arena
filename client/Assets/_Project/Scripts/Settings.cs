@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using NeonShift.Core;
 using UnityEngine;
 
@@ -19,7 +19,35 @@ namespace NeonShift.Client
         public static bool ColorBlind { get => PlayerPrefs.GetInt("ns.cb", 0) == 1; set { PlayerPrefs.SetInt("ns.cb", value ? 1 : 0); Notify(); } }
         public static bool Voice { get => PlayerPrefs.GetInt("ns.voice", 1) == 1; set { PlayerPrefs.SetInt("ns.voice", value ? 1 : 0); Notify(); } }
         public static bool TutorialDone { get => PlayerPrefs.GetInt("ns.tut", 0) == 1; set { PlayerPrefs.SetInt("ns.tut", value ? 1 : 0); PlayerPrefs.Save(); } }
-        public static string ServerAddress { get => PlayerPrefs.GetString("ns.server", "127.0.0.1"); set { PlayerPrefs.SetString("ns.server", value); PlayerPrefs.Save(); } }
+        /// <summary>Default server (the free tunnel address). Players can override it in the Online screen.</summary>
+        public const string DefaultServer = "stallion-constr.tun.ply.gg:18008";
+        public static string ServerAddress { get => PlayerPrefs.GetString("ns.server", DefaultServer); set { PlayerPrefs.SetString("ns.server", value); PlayerPrefs.Save(); } }
+
+        // ---- identity (leaderboards) ----
+        public static string PlayerId
+        {
+            get
+            {
+                var id = PlayerPrefs.GetString("ns.pid", "");
+                if (id.Length == 0) { id = Guid.NewGuid().ToString("N"); PlayerPrefs.SetString("ns.pid", id); PlayerPrefs.Save(); }
+                return id;
+            }
+        }
+        public static string PlayerName
+        {
+            get
+            {
+                var n = PlayerPrefs.GetString("ns.name", "");
+                if (n.Length == 0) { n = "Player" + UnityEngine.Random.Range(1000, 9999); PlayerPrefs.SetString("ns.name", n); PlayerPrefs.Save(); }
+                return n;
+            }
+            set { var v = (value ?? "").Trim(); if (v.Length > 16) v = v.Substring(0, 16); if (v.Length > 0) { PlayerPrefs.SetString("ns.name", v); PlayerPrefs.Save(); } }
+        }
+        public static string Country
+        {
+            get { try { return new System.Globalization.RegionInfo(System.Globalization.CultureInfo.CurrentCulture.Name).TwoLetterISORegionName; } catch { return ""; } }
+        }
+        public static NeonShift.Protocol.PlayerInfo Me => new NeonShift.Protocol.PlayerInfo { Id = PlayerId, Name = PlayerName, Country = Country, Signature = (byte)Signature };
 
         // ---- campaign ----
         public static int Stars(string levelId) => PlayerPrefs.GetInt("ns.star." + levelId, 0);

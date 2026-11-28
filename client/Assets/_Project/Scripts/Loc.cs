@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using UnityEngine;
 
@@ -82,6 +82,8 @@ namespace NeonShift.Client
             ["searching"] = "FINDING A RIVAL…", ["server"] = "SERVER", ["connect"] = "FIND MATCH", ["cancel"] = "CANCEL",
             ["disconnected"] = "RIVAL DISCONNECTED", ["noServer"] = "CAN'T REACH SERVER",
             ["stars"] = "★ {0}",
+            ["leaderboard"] = "LEADERBOARD", ["todayBoard"] = "TODAY'S PUZZLE", ["winsBoard"] = "ONLINE WINS", ["world"] = "WORLD", ["myCountry"] = "MY COUNTRY",
+            ["name"] = "YOUR NAME", ["loading"] = "LOADING…", ["noEntries"] = "NO ENTRIES YET — BE THE FIRST!", ["dropsUnit"] = "DROPS", ["winsUnit"] = "WINS", ["submitted"] = "SCORE SUBMITTED", ["vsName"] = "VS {0}",
         };
 
         static readonly Dictionary<string, string> Ar = new Dictionary<string, string>
@@ -134,6 +136,8 @@ namespace NeonShift.Client
             ["searching"] = "جارٍ البحث عن منافس…", ["server"] = "الخادم", ["connect"] = "ابحث عن مباراة", ["cancel"] = "إلغاء",
             ["disconnected"] = "المنافس غادر", ["noServer"] = "تعذّر الوصول للخادم",
             ["stars"] = "★ {0}",
+            ["leaderboard"] = "لوحة الصدارة", ["todayBoard"] = "لغز اليوم", ["winsBoard"] = "انتصارات أونلاين", ["world"] = "العالم", ["myCountry"] = "دولتي",
+            ["name"] = "اسمك", ["loading"] = "جارٍ التحميل…", ["noEntries"] = "لا توجد نتائج بعد — كن الأول!", ["dropsUnit"] = "إسقاطات", ["winsUnit"] = "انتصارات", ["submitted"] = "تم إرسال النتيجة", ["vsName"] = "ضد {0}",
         };
     }
 }

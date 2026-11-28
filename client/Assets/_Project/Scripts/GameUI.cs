@@ -11,6 +11,8 @@ namespace NeonShift.Client
     public sealed class GameUI : MonoBehaviour
     {
         // ---- callbacks wired by GameRoot ----
+        public Action OnLeaderboard;
+        public Action<byte, bool> OnLbQuery;
         public Action OnVsAi, OnTutorial, OnDaily, OnRotL, OnRotR, OnShield, OnOverdrive, OnEmote, OnHint, OnCancelOnline, OnBackToMenu;
         public Action<int, int> OnLevel;
         public Action<string> OnOnline;
@@ -19,7 +21,8 @@ namespace NeonShift.Client
 
         Font _latin, _arabic;
         Texture2D _icon, _mini, _fogTex, _splatTex, _prevL, _prevR;
-        VisualElement _root, _splash, _menu, _how, _settings, _campaign, _online, _hud, _over;
+        VisualElement _root, _splash, _menu, _how, _settings, _campaign, _online, _hud, _over, _lb, _lbList;
+        Label _lbStatus; byte _lbKind; bool _lbCountry; readonly Button[] _lbTabs = new Button[4];
         VisualElement _logo, _menuLogo, _barFill, _fog, _warn, _heatFill, _topBar, _meCard, _oppCard, _bottom, _versusBtns, _soloBtns;
         VisualElement _splatScreen, _splatMini, _prevLEl, _prevREl, _overStars, _overButtons, _wheel, _levelRow, _sigRow;
         Label _heatLabel;
@@ -48,7 +51,7 @@ namespace NeonShift.Client
             _root.pickingMode = PickingMode.Ignore;
             _root.style.flexGrow = 1;
 
-            BuildSplash(); BuildMenu(); BuildSettings(); BuildCampaign(); BuildOnline(); BuildHow(); BuildHud(); BuildOver();
+            BuildSplash(); BuildMenu(); BuildSettings(); BuildCampaign(); BuildOnline(); BuildHow(); BuildLeaderboard(); BuildHud(); BuildOver();
             _fog = Layer(); _fog.style.backgroundImage = new StyleBackground(_fogTex); _fog.style.opacity = 0;
             _splatScreen = Layer(); _splatScreen.style.backgroundImage = new StyleBackground(_splatTex); _splatScreen.style.opacity = 0;
             _warn = Layer(); BorderColor(_warn, Neon.Magenta);
@@ -223,6 +226,9 @@ namespace NeonShift.Client
             row2.Add(Btn("settings", () => Show("settings"), Neon.Violet, 270, 64, 22));
             row2.Add(Btn("how", () => Show("how"), Neon.Violet, 270, 64, 22));
             _menu.Add(row2);
+            row2 = Row();
+            row2.Add(Btn("leaderboard", () => OnLeaderboard?.Invoke(), Neon.Yellow, 420, 64, 22));
+            _menu.Add(row2);
 
             _dailyInfo = Text("", 20, new Color(1, 1, 1, .7f), false); _dailyInfo.style.marginTop = 10;
             _menu.Add(_dailyInfo);
@@ -261,6 +267,13 @@ namespace NeonShift.Client
             _settings.Add(Toggle("theme", () => Loc.T(Settings.Theme == 1 ? "themeRamadan" : "themeNeon"), () => Settings.Theme = 1 - Settings.Theme));
             _settings.Add(Toggle("colorBlind", () => Loc.T(Settings.ColorBlind ? "on" : "off"), () => Settings.ColorBlind = !Settings.ColorBlind));
             _settings.Add(Toggle("voice", () => Loc.T(Settings.Voice ? "on" : "off"), () => Settings.Voice = !Settings.Voice));
+            var nameRow = Row();
+            nameRow.Add(Text("name", 22, new Color(1, 1, 1, .8f)));
+            var nameField = new TextField { value = Settings.PlayerName, maxLength = 16 };
+            nameField.style.width = 380; nameField.style.fontSize = 26; nameField.style.marginLeft = 16;
+            nameField.RegisterValueChangedCallback(e => Settings.PlayerName = e.newValue);
+            nameRow.Add(nameField);
+            _settings.Add(nameRow);
             var langBtn = Btn("lang", Loc.Toggle, Neon.Yellow, 640, 72, 24);
             _settings.Add(langBtn);
 
@@ -372,6 +385,67 @@ namespace NeonShift.Client
             _online.Add(Btn("back", () => { OnCancelOnline?.Invoke(); Show("menu"); }, Neon.Magenta));
         }
 
+        void BuildLeaderboard()
+        {
+            _lb = Panel(new Color(.03f, .01f, .1f, .94f));
+            var tabs = Row();
+            _lbTabs[0] = Btn("todayBoard", () => { _lbKind = 0; Query(); }, Neon.Cyan, 330, 64, 22);
+            _lbTabs[1] = Btn("winsBoard", () => { _lbKind = 1; Query(); }, Neon.Magenta, 330, 64, 22);
+            tabs.Add(_lbTabs[0]); tabs.Add(_lbTabs[1]); _lb.Add(tabs);
+            var filters = Row();
+            _lbTabs[2] = Btn("world", () => { _lbCountry = false; Query(); }, Neon.Violet, 220, 52, 20);
+            _lbTabs[3] = Btn("myCountry", () => { _lbCountry = true; Query(); }, Neon.Violet, 220, 52, 20);
+            filters.Add(_lbTabs[2]); filters.Add(_lbTabs[3]); _lb.Add(filters);
+            var card = Card(); card.style.width = 900; card.style.minHeight = 470; card.style.marginTop = 10; card.style.marginBottom = 10;
+            _lbList = new VisualElement { pickingMode = PickingMode.Ignore };
+            card.Add(_lbList);
+            _lbStatus = Text("", 24, Neon.Yellow, false); _lbStatus.style.unityTextAlign = TextAnchor.MiddleCenter; card.Add(_lbStatus);
+            _lb.Add(card);
+            _lb.Add(Btn("back", () => Show("menu"), Neon.Magenta));
+        }
+
+        void Query()
+        {
+            for (int i = 0; i < 4; i++)
+            {
+                bool on = i == _lbKind || (i == 2 && !_lbCountry) || (i == 3 && _lbCountry);
+                _lbTabs[i].style.backgroundColor = on ? new Color(.48f, .36f, 1f, .6f) : new Color(.07f, .04f, .19f, .92f);
+            }
+            _lbList.Clear();
+            LbStatus("loading");
+            OnLbQuery?.Invoke(_lbKind, _lbCountry);
+        }
+
+        public void ShowLeaderboard() { Show("leaderboard"); Query(); }
+
+        public void LbStatus(string key) { _lbStatus.text = string.IsNullOrEmpty(key) ? "" : Loc.T(key); ApplyFont(_lbStatus, true); }
+
+        public void SetBoard(byte kind, List<NeonShift.Protocol.BoardEntry> entries)
+        {
+            if (kind != _lbKind) return;
+            _lbList.Clear();
+            LbStatus(entries.Count == 0 ? "noEntries" : "");
+            foreach (var e in entries)
+            {
+                var row = Row(Justify.SpaceBetween);
+                row.style.paddingTop = row.style.paddingBottom = 6;
+                row.style.borderBottomWidth = 1; row.style.borderBottomColor = new Color(1, 1, 1, .08f);
+                if (e.IsYou) row.style.backgroundColor = new Color(.48f, .36f, 1f, .25f);
+                var c = e.Rank == 1 ? Neon.Yellow : e.Rank <= 3 ? Neon.Cyan : Color.white;
+                var left = Row(Justify.FlexStart);
+                var rank = Text("#" + e.Rank, 28, c, false); rank.style.width = 90; left.Add(rank);
+                var name = Text(e.Name, 28, Color.white, false); name.style.unityTextGenerator = TextGeneratorType.Advanced;
+                name.style.unityFontDefinition = FontDefinition.FromFont(_arabic); left.Add(name);
+                var flag = Text(e.Country, 20, new Color(1, 1, 1, .5f), false); flag.style.marginLeft = 12; left.Add(flag);
+                row.Add(left);
+                string unit = Loc.T(kind == 0 ? "dropsUnit" : "winsUnit");
+                var val = Text($"{e.Value} {unit}", 26, c, true); val.text = $"{e.Value} {unit}";
+                _localized.Remove((val, $"{e.Value} {unit}"));
+                row.Add(val);
+                _lbList.Add(row);
+            }
+        }
+
         public void OnlineStatus(string key)
         {
             _onlineStatus.text = string.IsNullOrEmpty(key) ? "" : Loc.T(key);
@@ -468,7 +542,7 @@ namespace NeonShift.Client
         {
             void Vis(VisualElement v, bool on) => v.style.display = on ? DisplayStyle.Flex : DisplayStyle.None;
             Vis(_splash, screen == "splash"); Vis(_menu, screen == "menu"); Vis(_how, screen == "how");
-            Vis(_settings, screen == "settings"); Vis(_campaign, screen == "campaign"); Vis(_online, screen == "online");
+            Vis(_settings, screen == "settings"); Vis(_campaign, screen == "campaign"); Vis(_online, screen == "online"); Vis(_lb, screen == "leaderboard");
             Vis(_hud, screen == "hud" || screen == "over" || screen == "replay");
             Vis(_over, screen == "over");
             Vis(_bottom, screen == "hud");

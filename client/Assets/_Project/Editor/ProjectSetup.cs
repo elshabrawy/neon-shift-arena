@@ -80,6 +80,35 @@ namespace NeonShift.EditorTools
             AssetDatabase.CreateAsset(m, path);
         }
 
+        [MenuItem("Neon Shift/Build Android (APK)")]
+        public static void BuildAndroid()
+        {
+            var t = NamedBuildTarget.Android;
+            PlayerSettings.SetApplicationIdentifier(t, "com.neonshift.arena");
+            PlayerSettings.SetScriptingBackend(t, ScriptingImplementation.IL2CPP);
+            PlayerSettings.Android.targetArchitectures = AndroidArchitecture.ARM64;
+            PlayerSettings.Android.forceInternetPermission = true;
+            PlayerSettings.bundleVersion = "0.4.0";
+            PlayerSettings.Android.bundleVersionCode = 4;
+            PlayerSettings.defaultInterfaceOrientation = UIOrientation.AutoRotation;
+            PlayerSettings.allowedAutorotateToLandscapeLeft = true;
+            PlayerSettings.allowedAutorotateToLandscapeRight = true;
+            PlayerSettings.allowedAutorotateToPortrait = false;
+            PlayerSettings.allowedAutorotateToPortraitUpsideDown = false;
+            var icon = AssetDatabase.LoadAssetAtPath<Texture2D>(Res + "/icon.jpeg");
+            PlayerSettings.SetIcons(NamedBuildTarget.Unknown, new[] { icon }, IconKind.Any);
+            EditorUserBuildSettings.buildAppBundle = false;
+
+            var report = BuildPipeline.BuildPlayer(new BuildPlayerOptions
+            {
+                scenes = new[] { ScenePath },
+                locationPathName = "Builds/Android/NeonShift.apk",
+                target = BuildTarget.Android,
+            });
+            Debug.Log("[NeonShift] Android build result: " + report.summary.result + " size " + report.summary.totalSize / (1024 * 1024) + " MB");
+            if (report.summary.result != UnityEditor.Build.Reporting.BuildResult.Succeeded) EditorApplication.Exit(1);
+        }
+
         [MenuItem("Neon Shift/Build Windows")]
         public static void BuildWindows()
         {
