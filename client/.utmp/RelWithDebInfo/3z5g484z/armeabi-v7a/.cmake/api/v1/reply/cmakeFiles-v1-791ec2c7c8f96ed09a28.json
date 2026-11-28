@@ -41,7 +41,7 @@
 		},
 		{
 			"isGenerated" : true,
-			"path" : "D:/my work/neon-shift/client/.utmp/RelWithDebInfo/3z5g484z/arm64-v8a/CMakeFiles/3.22.1-g37088a8-dirty/CMakeSystem.cmake"
+			"path" : "D:/my work/neon-shift/client/.utmp/RelWithDebInfo/3z5g484z/armeabi-v7a/CMakeFiles/3.22.1-g37088a8-dirty/CMakeSystem.cmake"
 		},
 		{
 			"isExternal" : true,
@@ -307,7 +307,7 @@
 		},
 		{
 			"isGenerated" : true,
-			"path" : "D:/my work/neon-shift/client/.utmp/RelWithDebInfo/3z5g484z/arm64-v8a/CMakeFiles/3.22.1-g37088a8-dirty/CMakeCCompiler.cmake"
+			"path" : "D:/my work/neon-shift/client/.utmp/RelWithDebInfo/3z5g484z/armeabi-v7a/CMakeFiles/3.22.1-g37088a8-dirty/CMakeCCompiler.cmake"
 		},
 		{
 			"isCMake" : true,
@@ -541,7 +541,7 @@
 		},
 		{
 			"isGenerated" : true,
-			"path" : "D:/my work/neon-shift/client/.utmp/RelWithDebInfo/3z5g484z/arm64-v8a/CMakeFiles/3.22.1-g37088a8-dirty/CMakeCXXCompiler.cmake"
+			"path" : "D:/my work/neon-shift/client/.utmp/RelWithDebInfo/3z5g484z/armeabi-v7a/CMakeFiles/3.22.1-g37088a8-dirty/CMakeCXXCompiler.cmake"
 		},
 		{
 			"isCMake" : true,
@@ -692,7 +692,7 @@
 		},
 		{
 			"isGenerated" : true,
-			"path" : "D:/my work/neon-shift/client/.utmp/RelWithDebInfo/3z5g484z/arm64-v8a/CMakeFiles/3.22.1-g37088a8-dirty/CMakeCCompiler.cmake"
+			"path" : "D:/my work/neon-shift/client/.utmp/RelWithDebInfo/3z5g484z/armeabi-v7a/CMakeFiles/3.22.1-g37088a8-dirty/CMakeCCompiler.cmake"
 		},
 		{
 			"isCMake" : true,
@@ -786,20 +786,20 @@
 		},
 		{
 			"isGenerated" : true,
-			"path" : "D:/my work/neon-shift/client/.utmp/RelWithDebInfo/3z5g484z/arm64-v8a/CMakeFiles/3.22.1-g37088a8-dirty/CMakeCXXCompiler.cmake"
+			"path" : "D:/my work/neon-shift/client/.utmp/RelWithDebInfo/3z5g484z/armeabi-v7a/CMakeFiles/3.22.1-g37088a8-dirty/CMakeCXXCompiler.cmake"
 		},
 		{
 			"path" : "GameActivity/CMakeLists.txt"
 		},
 		{
 			"isExternal" : true,
-			"path" : "D:/my work/neon-shift/client/.utmp/RelWithDebInfo/3z5g484z/prefab/arm64-v8a/prefab/lib/aarch64-linux-android/cmake/game-activity/game-activityConfig.cmake"
+			"path" : "D:/my work/neon-shift/client/.utmp/RelWithDebInfo/3z5g484z/prefab/armeabi-v7a/prefab/lib/arm-linux-androideabi/cmake/game-activity/game-activityConfig.cmake"
 		}
 	],
 	"kind" : "cmakeFiles",
 	"paths" : 
 	{
-		"build" : "D:/my work/neon-shift/client/.utmp/RelWithDebInfo/3z5g484z/arm64-v8a",
+		"build" : "D:/my work/neon-shift/client/.utmp/RelWithDebInfo/3z5g484z/armeabi-v7a",
 		"source" : "D:/my work/neon-shift/client/Library/Bee/Android/Prj/IL2CPP/Gradle/unityLibrary/src/main/cpp"
 	},
 	"version" : 
