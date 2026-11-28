@@ -1,0 +1,96 @@
+using System.IO;
+using NeonShift.Client;
+using UnityEditor;
+using UnityEditor.Build;
+using UnityEditor.SceneManagement;
+using UnityEngine;
+using UnityEngine.Rendering;
+using UnityEngine.UIElements;
+
+namespace NeonShift.EditorTools
+{
+    /// <summary>One-click project setup: materials, UI panel, main scene, icon, player settings, and Windows build.</summary>
+    public static class ProjectSetup
+    {
+        const string Res = "Assets/_Project/Resources";
+        const string ScenePath = "Assets/_Project/Scenes/Main.unity";
+
+        [MenuItem("Neon Shift/Setup Project")]
+        public static void Run()
+        {
+            Directory.CreateDirectory(Res + "/Materials");
+            Directory.CreateDirectory("Assets/_Project/Scenes");
+            Directory.CreateDirectory("Assets/_Project/UI");
+
+            // --- materials (kept in Resources so their shaders ship in builds) ---
+            var lit = new Material(Shader.Find("Universal Render Pipeline/Lit"));
+            lit.SetFloat("_Smoothness", .75f); lit.SetFloat("_Metallic", .2f);
+            lit.EnableKeyword("_EMISSION"); lit.globalIlluminationFlags = MaterialGlobalIlluminationFlags.None;
+            Save(lit, "NeonLit");
+
+            Save(new Material(Shader.Find("Universal Render Pipeline/Unlit")), "NeonUnlit");
+
+            var ghost = new Material(Shader.Find("Universal Render Pipeline/Unlit"));
+            ghost.SetFloat("_Surface", 1); ghost.SetFloat("_Blend", 0);
+            ghost.SetFloat("_SrcBlend", (float)BlendMode.SrcAlpha); ghost.SetFloat("_DstBlend", (float)BlendMode.OneMinusSrcAlpha);
+            ghost.SetFloat("_ZWrite", 0);
+            ghost.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
+            ghost.SetOverrideTag("RenderType", "Transparent");
+            ghost.renderQueue = (int)RenderQueue.Transparent;
+            Save(ghost, "NeonGhost");
+
+            // --- UI Toolkit panel + theme ---
+            const string tss = "Assets/_Project/UI/NeonTheme.tss";
+            if (!File.Exists(tss)) File.WriteAllText(tss, "@import url(\"unity-theme://default\");\n");
+            AssetDatabase.ImportAsset(tss);
+            var panel = AssetDatabase.LoadAssetAtPath<PanelSettings>(Res + "/NeonPanel.asset");
+            if (panel == null) { panel = ScriptableObject.CreateInstance<PanelSettings>(); AssetDatabase.CreateAsset(panel, Res + "/NeonPanel.asset"); }
+            panel.themeStyleSheet = AssetDatabase.LoadAssetAtPath<ThemeStyleSheet>(tss);
+            panel.scaleMode = PanelScaleMode.ScaleWithScreenSize;
+            panel.referenceResolution = new Vector2Int(1920, 1080);
+            panel.screenMatchMode = PanelScreenMatchMode.MatchWidthOrHeight;
+            panel.match = .5f;
+            EditorUtility.SetDirty(panel);
+
+            // --- scene: just one GameObject, everything else is built at runtime ---
+            var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
+            new GameObject("GameRoot").AddComponent<GameRoot>();
+            EditorSceneManager.SaveScene(scene, ScenePath);
+            EditorBuildSettings.scenes = new[] { new EditorBuildSettingsScene(ScenePath, true) };
+
+            // --- icon + player settings ---
+            var icon = AssetDatabase.LoadAssetAtPath<Texture2D>(Res + "/icon.jpeg");
+            PlayerSettings.SetIcons(NamedBuildTarget.Unknown, new[] { icon }, IconKind.Any);
+            PlayerSettings.productName = "Neon Shift: Arena";
+            PlayerSettings.companyName = "Neon Shift";
+            PlayerSettings.SplashScreen.show = false;
+            PlayerSettings.defaultInterfaceOrientation = UIOrientation.AutoRotation;
+            PlayerSettings.fullScreenMode = FullScreenMode.Windowed;
+            PlayerSettings.defaultScreenWidth = 1600; PlayerSettings.defaultScreenHeight = 900;
+            PlayerSettings.resizableWindow = true;
+
+            AssetDatabase.SaveAssets();
+            Debug.Log("[NeonShift] Project setup complete.");
+        }
+
+        static void Save(Material m, string name)
+        {
+            string path = $"{Res}/Materials/{name}.mat";
+            AssetDatabase.DeleteAsset(path);
+            AssetDatabase.CreateAsset(m, path);
+        }
+
+        [MenuItem("Neon Shift/Build Windows")]
+        public static void BuildWindows()
+        {
+            var report = BuildPipeline.BuildPlayer(new BuildPlayerOptions
+            {
+                scenes = new[] { ScenePath },
+                locationPathName = "Builds/Windows/NeonShift.exe",
+                target = BuildTarget.StandaloneWindows64,
+            });
+            Debug.Log("[NeonShift] Build result: " + report.summary.result);
+            if (report.summary.result != UnityEditor.Build.Reporting.BuildResult.Succeeded) EditorApplication.Exit(1);
+        }
+    }
+}

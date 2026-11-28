@@ -1,0 +1,21 @@
+﻿# Unity
+client/[Ll]ibrary/
+client/[Tt]emp/
+client/[Oo]bj/
+client/[Ll]ogs/
+client/[Bb]uilds/
+client/[Uu]ser[Ss]ettings/
+client/*.csproj
+client/*.slnx
+# .NET
+bin/
+obj/
+*.log
+
+# misc
+create.log
+*.apk
+*.aab
+server/data/
+host/playit*
+

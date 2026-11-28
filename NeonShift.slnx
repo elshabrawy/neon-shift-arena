@@ -1,0 +1,10 @@
+<Solution>
+  <Folder Name="/server/">
+    <Project Path="server/NeonShift.Server/NeonShift.Server.csproj" />
+  </Folder>
+  <Folder Name="/shared/">
+    <Project Path="shared/NeonShift.Core.Tests/NeonShift.Core.Tests.csproj" />
+    <Project Path="shared/NeonShift.Core/NeonShift.Core.csproj" />
+    <Project Path="shared/NeonShift.Protocol/NeonShift.Protocol.csproj" />
+  </Folder>
+</Solution>
