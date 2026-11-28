@@ -34,7 +34,8 @@ jobs:
         run: |
           find . -name "*.sh" -exec chmod +x {} \;
           chmod +x MapFileParser* 2>/dev/null || true
-          find . -path "*Il2CppOutputProject*" -name "il2cpp*" -type f -exec chmod +x {} \; || true
+          # every macOS tool shipped inside the IL2CPP deploy folders (il2cpp, il2cpp-compile, bee_backend, ...)
+          find Il2CppOutputProject/IL2CPP/build -type f -exec chmod +x {} \; || true
 
       - name: Show Xcode version
         run: xcodebuild -version
