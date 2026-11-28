@@ -1,4 +1,4 @@
-using System.IO;
+﻿using System.IO;
 using NeonShift.Client;
 using UnityEditor;
 using UnityEditor.Build;
@@ -109,8 +109,8 @@ namespace NeonShift.EditorTools
             if (report.summary.result != UnityEditor.Build.Reporting.BuildResult.Succeeded) EditorApplication.Exit(1);
         }
 
-        public const string Version = "1.0.0";
-        public const int BuildNumber = 5;
+        public const string Version = "1.0.1";
+        public const int BuildNumber = 6;
 
         /// <summary>Signed Android App Bundle for Google Play. Reads ../keys/keystore.txt (kept out of git).</summary>
         [MenuItem("Neon Shift/Build Android Release (AAB for Play Store)")]
@@ -139,6 +139,7 @@ namespace NeonShift.EditorTools
             PlayerSettings.Android.keyaliasName = kv["ALIAS"];
             PlayerSettings.Android.keyaliasPass = kv["PASSWORD"];
             Landscape();
+            ConfigureAds(resolveAndroid: true);
             EditorUserBuildSettings.buildAppBundle = true;
 
             var report = BuildPipeline.BuildPlayer(new BuildPlayerOptions
@@ -165,6 +166,7 @@ namespace NeonShift.EditorTools
             PlayerSettings.iOS.appleEnableAutomaticSigning = true;
             PlayerSettings.iOS.requiresFullScreen = true;
             PlayerSettings.iOS.statusBarStyle = iOSStatusBarStyle.LightContent;
+            ConfigureAds(resolveAndroid: false);
             Landscape();
             var icon = AssetDatabase.LoadAssetAtPath<Texture2D>(Res + "/icon.jpeg");
             PlayerSettings.SetIcons(NamedBuildTarget.Unknown, new[] { icon }, IconKind.Any);
@@ -177,6 +179,32 @@ namespace NeonShift.EditorTools
             });
             Debug.Log("[NeonShift] iOS export result: " + report.summary.result);
             if (report.summary.result != UnityEditor.Build.Reporting.BuildResult.Succeeded) EditorApplication.Exit(1);
+        }
+
+        /// <summary>Writes AdMob app ids into the plugin settings and resolves native ad SDK dependencies.</summary>
+        public static void ConfigureAds(bool resolveAndroid)
+        {
+            var t = System.Type.GetType("GoogleMobileAds.Editor.GoogleMobileAdsSettings, GoogleMobileAds.Editor");
+            var inst = t?.GetMethod("LoadInstance", System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Public)?.Invoke(null, null) as ScriptableObject;
+            if (inst != null)
+            {
+                var so = new SerializedObject(inst);
+                so.FindProperty("adMobAndroidAppId").stringValue = AdConfig.AndroidAppId;
+                so.FindProperty("adMobIOSAppId").stringValue = AdConfig.IosAppId;
+                so.ApplyModifiedPropertiesWithoutUndo();
+                EditorUtility.SetDirty(inst);
+                AssetDatabase.SaveAssets();
+                Debug.Log("[NeonShift] AdMob app ids set.");
+            }
+            else Debug.LogWarning("[NeonShift] GoogleMobileAdsSettings not found.");
+
+            if (resolveAndroid)
+            {
+                var resolver = System.Type.GetType("GooglePlayServices.PlayServicesResolver, Google.JarResolver");
+                var m = resolver?.GetMethod("ResolveSync", new[] { typeof(bool) });
+                if (m != null) { m.Invoke(null, new object[] { true }); Debug.Log("[NeonShift] Android dependencies resolved."); }
+                else Debug.LogWarning("[NeonShift] Android resolver not found.");
+            }
         }
 
         static void Landscape()

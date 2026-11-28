@@ -2,12 +2,22 @@ name: iOS build (from exported Xcode project)
 
 # The Unity Xcode project is exported on Windows (Neon Shift → Export iOS) and uploaded
 # as an asset of the draft release "ios-xcode". This workflow compiles it on macOS.
-# Without signing secrets it produces an UNSIGNED archive (proves the build works).
-# For App Store upload add secrets: IOS_CERT_P12_BASE64, IOS_CERT_PASSWORD,
-# APPSTORE_API_KEY_ID, APPSTORE_API_ISSUER_ID, APPSTORE_API_KEY_P8 (see README).
+#
+# • Without secrets → UNSIGNED archive (proves the build works).
+# • With these repository secrets → signed build uploaded to App Store Connect / TestFlight:
+#     APPLE_TEAM_ID            10-character Team ID (developer.apple.com → Membership)
+#     ASC_KEY_ID               App Store Connect API key ID
+#     ASC_ISSUER_ID            App Store Connect API issuer ID
+#     ASC_KEY_P8               full contents of the AuthKey_XXXX.p8 file
+#   Xcode creates certificates/profiles automatically ("cloud signing") with that key.
 
 on:
   workflow_dispatch:
+    inputs:
+      upload:
+        description: "Sign and upload to TestFlight (needs secrets)"
+        type: boolean
+        default: true
 
 permissions:
   contents: write
@@ -16,6 +26,8 @@ jobs:
   build:
     runs-on: macos-15
     timeout-minutes: 90
+    env:
+      HAS_SIGNING: ${{ secrets.ASC_KEY_P8 != '' && secrets.APPLE_TEAM_ID != '' }}
     steps:
       - name: Download exported Xcode project
         env:
@@ -26,7 +38,6 @@ jobs:
           gh api -H "Accept: application/octet-stream" "repos/$GITHUB_REPOSITORY/releases/assets/$ID" > NeonShift-iOS-Xcode.zip
           # zip made on Windows uses backslashes; unzip converts them but exits with code 1 (warning)
           unzip -q NeonShift-iOS-Xcode.zip -d xcode || [ $? -eq 1 ]
-          ls xcode | head
           test -d xcode/Unity-iPhone.xcodeproj
 
       - name: Fix permissions lost on Windows export
@@ -34,30 +45,61 @@ jobs:
         run: |
           # a zip made on Windows carries no Unix modes: even folders come out non-traversable
           chmod -R 755 .
-          find . -name "*.sh" -exec chmod +x {} \;
-          chmod +x MapFileParser* 2>/dev/null || true
-          # every macOS tool shipped inside the IL2CPP deploy folders (il2cpp, il2cpp-compile, bee_backend, ...)
-          find Il2CppOutputProject/IL2CPP/build -type f -exec chmod +x {} \; || true
+
+      - name: Install CocoaPods dependencies (Google Mobile Ads)
+        working-directory: xcode
+        run: |
+          if [ -f Podfile ]; then pod install --repo-update; fi
+          if [ -d Unity-iPhone.xcworkspace ]; then echo "PROJ=-workspace Unity-iPhone.xcworkspace" >> $GITHUB_ENV; else echo "PROJ=-project Unity-iPhone.xcodeproj" >> $GITHUB_ENV; fi
 
       - name: Show Xcode version
         run: xcodebuild -version
 
       - name: Archive (unsigned)
+        if: env.HAS_SIGNING != 'true' || inputs.upload == false
         working-directory: xcode
         run: |
           set -o pipefail
-          xcodebuild -project Unity-iPhone.xcodeproj -scheme Unity-iPhone -configuration Release \
+          xcodebuild $PROJ -scheme Unity-iPhone -configuration Release \
             -sdk iphoneos -destination "generic/platform=iOS" \
             -archivePath "$RUNNER_TEMP/NeonShift.xcarchive" archive \
-            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" | tail -n 80
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" | tail -n 60
+          cd "$RUNNER_TEMP" && ditto -c -k --keepParent NeonShift.xcarchive NeonShift-unsigned.xcarchive.zip
 
-      - name: Package
+      - name: Archive (signed) and upload to App Store Connect
+        if: env.HAS_SIGNING == 'true' && inputs.upload != false
+        working-directory: xcode
+        env:
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
         run: |
-          cd "$RUNNER_TEMP"
-          ditto -c -k --keepParent NeonShift.xcarchive NeonShift-unsigned.xcarchive.zip
-          ls -la
+          set -o pipefail
+          KEY="$RUNNER_TEMP/AuthKey.p8"; printf '%s' "$ASC_KEY_P8" > "$KEY"
+          AUTH="-allowProvisioningUpdates -authenticationKeyPath $KEY -authenticationKeyID $ASC_KEY_ID -authenticationKeyIssuerID $ASC_ISSUER_ID"
+          xcodebuild $PROJ -scheme Unity-iPhone -configuration Release \
+            -sdk iphoneos -destination "generic/platform=iOS" \
+            -archivePath "$RUNNER_TEMP/NeonShift.xcarchive" archive \
+            DEVELOPMENT_TEAM="$TEAM_ID" CODE_SIGN_STYLE=Automatic $AUTH | tail -n 60
+          cat > "$RUNNER_TEMP/ExportOptions.plist" <<EOF
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0"><dict>
+            <key>method</key><string>app-store-connect</string>
+            <key>destination</key><string>upload</string>
+            <key>teamID</key><string>$TEAM_ID</string>
+            <key>signingStyle</key><string>automatic</string>
+            <key>manageAppVersionAndBuildNumber</key><false/>
+          </dict></plist>
+          EOF
+          xcodebuild -exportArchive -archivePath "$RUNNER_TEMP/NeonShift.xcarchive" \
+            -exportOptionsPlist "$RUNNER_TEMP/ExportOptions.plist" -exportPath "$RUNNER_TEMP/export" $AUTH | tail -n 40
+          rm -f "$KEY"
+          echo "Uploaded to App Store Connect. It appears in TestFlight after Apple processes it (~10-30 min)."
 
-      - name: Upload archive
+      - name: Upload unsigned archive
+        if: env.HAS_SIGNING != 'true' || inputs.upload == false
         uses: actions/upload-artifact@v4
         with:
           name: NeonShift-iOS-unsigned-xcarchive

@@ -58,6 +58,7 @@ namespace NeonShift.Client
         bool _wasDanger, _said321;
         float _emoteCooldown, _dangerVoiceAt, _hintUntil;
         Vector2Int? _hintCol;
+        int _hintsUsed;
         Color _rivalColor;
 
         // replay
@@ -107,6 +108,7 @@ namespace NeonShift.Client
             var audio = new GameObject("Synth"); audio.AddComponent<AudioSource>();
             _synth = audio.AddComponent<BeatSynth>();
             _voice = new GameObject("Voice").AddComponent<Voice>();
+            new GameObject("Ads").AddComponent<Ads>();
 
             _splash = new GameObject("SplashCube").AddComponent<SplashCube>();
             _splash.Synth = _synth;
@@ -205,7 +207,7 @@ namespace NeonShift.Client
 
             _inputs.Clear(); _log.Clear(); _localOnline.Clear();
             _sentTick = 0; _bestTick = -1; _bestGain = 0; _wasDanger = false; _said321 = false; _lastPreviewHash = 0; _lastLensForPreview = -1;
-            _hintCol = null;
+            _hintCol = null; _hintsUsed = 0;
             _synth.ResetClock();
             _synth.Overdrive = _synth.SuddenDeath = false;
             _splash.gameObject.SetActive(false);
@@ -517,6 +519,13 @@ namespace NeonShift.Client
 
         void ShowHint()
         {
+            // first hint per level is free; more hints cost a rewarded ad
+            if (_hintsUsed++ > 0 && Ads.I != null) { Ads.I.ShowRewarded(ShowHintNow); return; }
+            ShowHintNow();
+        }
+
+        void ShowHintNow()
+        {
             if (_sim == null || _level == null) return;
             var me = _sim.Players[_me];
             var queue = new List<Chroma>(me.Queue);
@@ -555,6 +564,7 @@ namespace NeonShift.Client
             Time.timeScale = 1;
             var me = _sim.Players[_me]; var rival = _sim.Players[1 - _me];
             if (_kind == MatchKind.Online) _net.LeaveMatch();
+            Ads.I?.OnMatchFinished();
 
             switch (_kind)
             {
