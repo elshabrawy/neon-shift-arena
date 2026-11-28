@@ -15,14 +15,14 @@ namespace NeonShift.Client
     /// </summary>
     public static class AdConfig
     {
-        public const string AndroidAppId = "ca-app-pub-3940256099942544~3347511713";
-        public const string IosAppId = "ca-app-pub-3940256099942544~1458002511";
+        public const string AndroidAppId = "ca-app-pub-9099257017290699~8712318165";
+        public const string IosAppId = "ca-app-pub-9099257017290699~3274665367";
 #if UNITY_IOS
-        public const string Interstitial = "ca-app-pub-3940256099942544/4411468910";
-        public const string Rewarded = "ca-app-pub-3940256099942544/1712485313";
+        public const string Interstitial = "ca-app-pub-9099257017290699/2039098608";
+        public const string Rewarded = "ca-app-pub-9099257017290699/5587461370";
 #else
-        public const string Interstitial = "ca-app-pub-3940256099942544/1033173712";
-        public const string Rewarded = "ca-app-pub-3940256099942544/5224354917";
+        public const string Interstitial = "ca-app-pub-9099257017290699/8742293667";
+        public const string Rewarded = "ca-app-pub-9099257017290699/5890713702";
 #endif
         /// <summary>Show an interstitial after every Nth finished match.</summary>
         public const int MatchesPerInterstitial = 2;
