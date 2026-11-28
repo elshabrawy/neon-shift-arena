@@ -26,4 +26,4 @@ Leaderboard entries keep your display name, country and best result. Daily resul
 The game is suitable for all ages and does not knowingly collect personal information from children. Display names are visible to other players, so please don't use your real full name.
 
 ## Contact
-Email: _add your support email here before publishing_
+Email: mohamed.saeed.elshabrawy@gmail.com
