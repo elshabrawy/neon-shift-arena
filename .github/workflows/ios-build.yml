@@ -1,0 +1,58 @@
+name: iOS build (from exported Xcode project)
+
+# The Unity Xcode project is exported on Windows (Neon Shift → Export iOS) and uploaded
+# as an asset of the draft release "ios-xcode". This workflow compiles it on macOS.
+# Without signing secrets it produces an UNSIGNED archive (proves the build works).
+# For App Store upload add secrets: IOS_CERT_P12_BASE64, IOS_CERT_PASSWORD,
+# APPSTORE_API_KEY_ID, APPSTORE_API_ISSUER_ID, APPSTORE_API_KEY_P8 (see README).
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: macos-15
+    timeout-minutes: 90
+    steps:
+      - name: Download exported Xcode project
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release download ios-xcode --repo "$GITHUB_REPOSITORY" --pattern "NeonShift-iOS-Xcode.zip" --dir .
+          unzip -q NeonShift-iOS-Xcode.zip -d xcode
+          ls xcode | head
+
+      - name: Fix permissions lost on Windows export
+        working-directory: xcode
+        run: |
+          find . -name "*.sh" -exec chmod +x {} \;
+          chmod +x MapFileParser* 2>/dev/null || true
+          find . -path "*Il2CppOutputProject*" -name "il2cpp*" -type f -exec chmod +x {} \; || true
+
+      - name: Show Xcode version
+        run: xcodebuild -version
+
+      - name: Archive (unsigned)
+        working-directory: xcode
+        run: |
+          set -o pipefail
+          xcodebuild -project Unity-iPhone.xcodeproj -scheme Unity-iPhone -configuration Release \
+            -sdk iphoneos -destination "generic/platform=iOS" \
+            -archivePath "$RUNNER_TEMP/NeonShift.xcarchive" archive \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" | tail -n 80
+
+      - name: Package
+        run: |
+          cd "$RUNNER_TEMP"
+          ditto -c -k --keepParent NeonShift.xcarchive NeonShift-unsigned.xcarchive.zip
+          ls -la
+
+      - name: Upload archive
+        uses: actions/upload-artifact@v4
+        with:
+          name: NeonShift-iOS-unsigned-xcarchive
+          path: ${{ runner.temp }}/NeonShift-unsigned.xcarchive.zip
+          retention-days: 14
