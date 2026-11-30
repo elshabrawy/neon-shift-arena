@@ -18,7 +18,14 @@ Languages: English + Arabic (`Assets/_Project/Scripts/Loc.cs`). Arabic uses UI T
 Fonts: Orbitron + Noto Sans Arabic (SIL Open Font License).
 
 ## Modes
-VS AI (3 difficulties) · Online 1v1 · Campaign (6 colour-wheel worlds × 3 levels) · Daily Puzzle (date-seeded, streaks) · Tutorial (auto on first launch).
+VS AI (3 difficulties) · Online 1v1 (ranked Elo, monthly seasons, bot fallback after 12 s) · Play a Friend (4-digit room code) · Campaign (6 colour-wheel worlds × 10 levels) · Daily Puzzle (date-seeded, streaks) · Tutorial (auto on first launch).
+
+## Progression & retention
+- XP + player level (`Progress.cs`); themes unlock at level 5 (Sunset) and 10 (Emerald).
+- Daily login reward (50–200 XP, grows with the streak). Ramadan event = double XP (dates in `Progress.cs`).
+- End screens: SHARE (native share sheet, `Native.cs` + `Plugins/iOS/NeonNative.mm`) and "watch ad: double XP".
+- Ads: no interstitials in the first 5 matches, then at most one every 3 matches, never right after a loss.
+- Haptics on drops, clears, hits and wins (toggle in Settings).
 
 ## Online play
 1. Run the relay server: `dotnet run --project server/NeonShift.Server` (UDP 9050; open the port / use a VPS for internet play).
@@ -33,6 +40,9 @@ Lockstep model: both clients run the same deterministic Simulation; the server o
 - Signature colour (your junk arrives in it), SPLASH emotes, best-moment replay + auto screenshot (Pictures/Neon Shift).
 - Themes: Neon / Ramadan Nights. Colour-blind shapes. Arabic + English announcer (`Resources/Voice/{en,ar}`, generated with Windows voices David/Hoda — replace with studio recordings before release).
 - Hint button uses `Solver` (also used by tests to prove every level is winnable).
+
+## Hosting 24/7 on a VPS
+See `host/vps/README.md` (Dockerfile at the repo root).
 
 ## Hosting for friends (free, from this PC)
 `host\start-host.ps1` starts the game server and the playit.gg tunnel. Public address: **stallion-constr.tun.ply.gg:18008** (already the game's default server).

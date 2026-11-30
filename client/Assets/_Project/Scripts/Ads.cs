@@ -24,8 +24,10 @@ namespace NeonShift.Client
         public const string Interstitial = "ca-app-pub-9099257017290699/8742293667";
         public const string Rewarded = "ca-app-pub-9099257017290699/5890713702";
 #endif
-        /// <summary>Show an interstitial after every Nth finished match.</summary>
-        public const int MatchesPerInterstitial = 2;
+        /// <summary>Show an interstitial at most once every N finished matches...</summary>
+        public const int MatchesPerInterstitial = 3;
+        /// <summary>...and never during a player's first matches, so new players get hooked before they see an ad.</summary>
+        public const int GraceMatches = 5;
     }
 
     public sealed class Ads : MonoBehaviour
@@ -109,11 +111,12 @@ namespace NeonShift.Client
         }
 #endif
 
-        /// <summary>Call when a match ends. Shows an interstitial every few matches.</summary>
-        public void OnMatchFinished()
+        /// <summary>Call when a match ends. Shows an interstitial every few matches, never after a loss or in the grace period.</summary>
+        public void OnMatchFinished(bool win)
         {
             _matchesSinceAd++;
             if (_matchesSinceAd < AdConfig.MatchesPerInterstitial) return;
+            if (!win || Progress.MatchesPlayed <= AdConfig.GraceMatches) return;   // keep the count, show it after a win
 #if UNITY_ANDROID || UNITY_IOS
             if (_interstitial != null && _interstitial.CanShowAd())
             {

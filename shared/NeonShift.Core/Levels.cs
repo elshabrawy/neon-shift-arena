@@ -24,12 +24,14 @@ namespace NeonShift.Core
     }
 
     /// <summary>
-    /// The colour-wheel campaign: 6 worlds Ã— 3 levels, each world introducing one idea.
+    /// The colour-wheel campaign: 6 worlds x 10 levels, each world introducing one idea.
     /// Levels are generated deterministically from their id so they never change between builds.
     /// </summary>
     public static class Campaign
     {
-        public const int Worlds = 6, LevelsPerWorld = 3;
+        public const int Worlds = 6, LevelsPerWorld = 10;
+        /// <summary>Clearing this level of a world opens the next world (kept at the 3rd level so old saves still unlock).</summary>
+        public const int UnlockNextWorldAt = 2;
 
         public enum Kind { Mono, Prism, Ice, Bomb, Mirror, White }
 
@@ -40,15 +42,40 @@ namespace NeonShift.Core
         public static LevelDef Get(int world, int index)
         {
             var kind = (Kind)world;
-            int rows = index + 1;                       // 1..3 rows to clear
-            bool doubleGap = index == 2 && world >= 2;  // last level of later worlds: rows need 2 drops
-            var lvl = Build($"w{world + 1}-{index + 1}", (uint)(7919 * (world + 1) + 104729 * (index + 1)),
-                            new[] { kind, kind, kind }, rows, doubleGap, fillers: index + world / 2, slack: world >= 4 ? 2 : 3);
+            int rows, fillers, slack; bool doubleGap;
+            if (index < 3)
+            {
+                // original hand-tuned levels: unchanged so players keep their stars
+                rows = index + 1;                       // 1..3 rows to clear
+                doubleGap = index == 2 && world >= 2;   // last level of later worlds: rows need 2 drops
+                fillers = index + world / 2; slack = world >= 4 ? 2 : 3;
+            }
+            else
+            {
+                // levels 4-10 ramp up: more rows, double gaps, more filler pieces, less slack
+                rows = index == 3 ? 2 : 3;
+                doubleGap = index >= 6 || index % 2 == 0;
+                fillers = 2 + index / 2 + world / 2;
+                slack = index >= 8 ? 1 : 2;
+            }
+            var lvl = Build($"w{world + 1}-{index + 1}", (uint)(7919 * (world + 1) + 104729 * (index + 1)) + NewLevelSalt(world, index),
+                            new[] { kind, kind, kind }, rows, doubleGap, fillers, slack);
             lvl.World = world; lvl.Index = index;
             lvl.HintKey = "hint_" + kind.ToString().ToLowerInvariant();
             return lvl;
         }
 
+
+        /// <summary>
+        /// Seed offset for levels 4-10. Picked so that every level is solvable
+        /// (CoreTests.EveryLevel_IsSolvable proves it); never change it or saved stars stop matching.
+        /// </summary>
+        static uint NewLevelSalt(int world, int index)
+        {
+            if (index < 3) return 0;
+            if ((world == 0 && index == 9) || (world == 3 && index == 4)) return 0;
+            return 31337;
+        }
         /// <summary>One puzzle per calendar day (yyyymmdd), same for every player.</summary>
         public static LevelDef Daily(int yyyymmdd)
         {

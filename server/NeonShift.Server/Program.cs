@@ -17,6 +17,7 @@ var server = new NetManager(listener) { AutoRecycle = true, DisconnectTimeout = 
 var players = new Dictionary<NetPeer, PlayerInfo>();
 var waiting = new List<NetPeer>();
 var rooms = new Dictionary<NetPeer, Room>();
+var privateRooms = new Dictionary<string, NetPeer>();   // 4-digit code -> host waiting for a friend
 var rng = new Random();
 
 listener.ConnectionRequestEvent += req => { if (server.ConnectedPeersCount < 2000) req.AcceptIfKey(Lockstep.ConnectKey); else req.Reject(); };
@@ -24,6 +25,7 @@ listener.ConnectionRequestEvent += req => { if (server.ConnectedPeersCount < 200
 listener.PeerDisconnectedEvent += (peer, info) =>
 {
     waiting.Remove(peer);
+    foreach (var kv in privateRooms.Where(kv => kv.Value == peer).ToList()) privateRooms.Remove(kv.Key);
     if (rooms.TryGetValue(peer, out var room)) room.Forfeit(peer);
     players.Remove(peer);
 };
@@ -41,11 +43,15 @@ listener.NetworkReceiveEvent += (peer, reader, _, _) =>
                 if (string.IsNullOrEmpty(info.Id)) { peer.Disconnect(); return; }
                 if (string.IsNullOrEmpty(info.Name)) info.Name = "Player";
                 players[peer] = info;
+                SendRating(peer, 0);
                 break;
 
             case Lockstep.MsgFindMatch:
                 if (!players.ContainsKey(peer) || rooms.ContainsKey(peer) || waiting.Contains(peer)) return;
-                var rival = waiting.FirstOrDefault(w => players[w].Id != players[peer].Id);
+                // closest rating first, so new players meet new players
+                int myRating = board.RatingOf(players[peer].Id);
+                var rival = waiting.Where(w => players[w].Id != players[peer].Id)
+                                   .OrderBy(w => Math.Abs(board.RatingOf(players[w].Id) - myRating)).FirstOrDefault();
                 if (rival == null) { waiting.Add(peer); return; }
                 waiting.Remove(rival);
                 var r = new Room(rival, peer, (uint)rng.Next(1, int.MaxValue), players[rival], players[peer], OnRoomEnd);
@@ -53,6 +59,36 @@ listener.NetworkReceiveEvent += (peer, reader, _, _) =>
                 r.Begin();
                 Log($"match {players[rival].Name} vs {players[peer].Name} (seed {r.Seed})");
                 break;
+
+            case Lockstep.MsgCreateRoom:
+            {
+                if (!players.ContainsKey(peer) || rooms.ContainsKey(peer)) return;
+                waiting.Remove(peer);
+                foreach (var kv in privateRooms.Where(kv => kv.Value == peer).ToList()) privateRooms.Remove(kv.Key);
+                string code;
+                do code = rng.Next(1000, 10000).ToString(); while (privateRooms.ContainsKey(code));
+                privateRooms[code] = peer;
+                peer.Send(Lockstep.RoomCode(code), DeliveryMethod.ReliableOrdered);
+                break;
+            }
+
+            case Lockstep.MsgJoinRoom:
+            {
+                if (!players.ContainsKey(peer) || rooms.ContainsKey(peer)) return;
+                var code = Lockstep.ReadJoinRoom(data);
+                if (!privateRooms.TryGetValue(code, out var host) || host == peer || !players.ContainsKey(host))
+                {
+                    peer.Send(Lockstep.RoomCode(""), DeliveryMethod.ReliableOrdered);
+                    return;
+                }
+                privateRooms.Remove(code);
+                waiting.Remove(peer);
+                var pr = new Room(host, peer, (uint)rng.Next(1, int.MaxValue), players[host], players[peer], OnRoomEnd) { Ranked = false };
+                rooms[host] = pr; rooms[peer] = pr;
+                pr.Begin();
+                Log($"private room {code}: {players[host].Name} vs {players[peer].Name}");
+                break;
+            }
 
             case Lockstep.MsgInput:
                 if (rooms.TryGetValue(peer, out var room)) room.OnInput(peer, data);
@@ -92,8 +128,16 @@ listener.NetworkReceiveEvent += (peer, reader, _, _) =>
 void SendBoard(NetPeer peer, byte kind, int date, string country)
 {
     players.TryGetValue(peer, out var who);
-    var entries = kind == Lockstep.BoardDaily ? board.TopDaily(date, country, who.Id) : board.TopWins(country, who.Id);
+    var entries = kind == Lockstep.BoardDaily ? board.TopDaily(date, country, who.Id)
+                : kind == Lockstep.BoardRanked ? board.TopRated(country, who.Id)
+                : board.TopWins(country, who.Id);
     peer.Send(Lockstep.Board(kind, entries), DeliveryMethod.ReliableOrdered);
+}
+
+void SendRating(NetPeer peer, int delta)
+{
+    if (!players.TryGetValue(peer, out var who)) return;
+    peer.Send(Lockstep.Rating(board.RatingOf(who.Id), delta, board.Season), DeliveryMethod.ReliableOrdered);
 }
 
 void OnRoomEnd(Room r, int winner)
@@ -102,6 +146,11 @@ void OnRoomEnd(Room r, int winner)
     if (winner < 0) return;
     var w = winner == 0 ? r.InfoA : r.InfoB;
     board.AddWin(w);
+    if (r.Ranked)
+    {
+        var (da, db) = board.ApplyElo(r.InfoA, r.InfoB, winner == 0);
+        SendRating(r.A, da); SendRating(r.B, db);
+    }
     Log($"room over: {w.Name} wins");
 }
 
@@ -123,6 +172,8 @@ sealed class Room
     public readonly NetPeer A, B;
     public readonly uint Seed;
     public readonly PlayerInfo InfoA, InfoB;
+    /// <summary>Public matchmaking games change Elo; private friend rooms don't.</summary>
+    public bool Ranked = true;
     readonly Simulation _sim;
     readonly Dictionary<int, PlayerInput>[] _inputs = { new(), new() };
     readonly Action<Room, int> _onEnd;
@@ -179,6 +230,11 @@ sealed class LeaderboardStore
     {
         public Dictionary<string, Dictionary<string, Row>> Daily { get; set; } = new();
         public Dictionary<string, Row> Wins { get; set; } = new();
+        /// <summary>Elo per player for the current season (Value = rating).</summary>
+        public Dictionary<string, Row> Rated { get; set; } = new();
+        public int Season { get; set; }
+        /// <summary>Top 10 of each finished season, kept for a hall of fame.</summary>
+        public Dictionary<string, List<Row>> PastSeasons { get; set; } = new();
     }
 
     readonly string _path;
@@ -231,6 +287,48 @@ sealed class LeaderboardStore
         return top;
     }
 
+
+    // ---- ranked: Elo with monthly seasons ----
+    static int CurrentSeason => int.Parse(DateTime.UtcNow.ToString("yyyyMM"));
+
+    public int Season { get { RollSeason(); return _d.Season; } }
+
+    /// <summary>On a new month: archive the top 10, then pull everyone halfway back to the start rating.</summary>
+    void RollSeason()
+    {
+        int now = CurrentSeason;
+        if (_d.Season == now) return;
+        if (_d.Season != 0 && _d.Rated.Count > 0)
+            _d.PastSeasons[_d.Season.ToString()] = _d.Rated.Values.OrderByDescending(r => r.Value).Take(10)
+                .Select(r => new Row { Id = r.Id, Name = r.Name, Country = r.Country, Value = r.Value, Updated = r.Updated }).ToList();
+        foreach (var r in _d.Rated.Values) r.Value = (r.Value + Lockstep.StartRating) / 2;
+        _d.Season = now;
+        _dirty = true;
+    }
+
+    public int RatingOf(string id) { RollSeason(); return _d.Rated.TryGetValue(id, out var r) ? r.Value : Lockstep.StartRating; }
+
+    public (int deltaA, int deltaB) ApplyElo(PlayerInfo a, PlayerInfo b, bool aWon)
+    {
+        RollSeason();
+        Row Get(PlayerInfo p)
+        {
+            if (!_d.Rated.TryGetValue(p.Id, out var row)) _d.Rated[p.Id] = row = new Row { Id = p.Id, Value = Lockstep.StartRating };
+            row.Name = p.Name; row.Country = p.Country; row.Updated = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
+            return row;
+        }
+        var ra = Get(a); var rb = Get(b);
+        int d = Lockstep.EloDelta(ra.Value, rb.Value, aWon);
+        ra.Value += d; rb.Value -= d;
+        _dirty = true;
+        return (d, -d);
+    }
+
+    public List<BoardEntry> TopRated(string country, string you)
+    {
+        RollSeason();
+        return Top(_d.Rated.Values, country, you, rows => rows.OrderByDescending(r => r.Value).ThenBy(r => r.Updated));
+    }
     public void FlushIfDirty()
     {
         if (!_dirty || (DateTime.UtcNow - _lastFlush).TotalSeconds < 2) return;

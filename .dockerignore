@@ -1,0 +1,8 @@
+client/
+prototype/
+host/
+store/
+tools/
+**/bin/
+**/obj/
+.git/

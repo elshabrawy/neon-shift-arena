@@ -140,6 +140,32 @@ namespace NeonShift.Protocol
             return (sim.Winner == 0, sim.Players[0].Drops, sim.Players[0].Score);
         }
 
+
+        // ---- ranked (Elo, monthly seasons) & private rooms ----
+        public const byte MsgCreateRoom = 0x04, MsgJoinRoom = 0x05, MsgRoomCode = 0x06, MsgRating = 0x73;
+        public const byte BoardRanked = 2;
+        public const int StartRating = 1000;
+
+        /// <summary>Server → client: your rating, rank this season and the season id (yyyyMM).</summary>
+        public static byte[] Rating(int rating, int delta, int season) => Build(MsgRating, w => { w.Write(rating); w.Write(delta); w.Write(season); });
+        public static (int rating, int delta, int season) ReadRating(byte[] b) { var r = Reader(b); return (r.ReadInt32(), r.ReadInt32(), r.ReadInt32()); }
+
+        public static byte[] CreateRoom() => new[] { MsgCreateRoom };
+        public static byte[] JoinRoom(string code) => Build(MsgJoinRoom, w => w.Write(Clean(code, 6)));
+        public static string ReadJoinRoom(byte[] b) => Clean(Reader(b).ReadString(), 6);
+        /// <summary>Server → client: the code of the room you created, or "" when a join code was not found.</summary>
+        public static byte[] RoomCode(string code) => Build(MsgRoomCode, w => w.Write(code ?? ""));
+        public static string ReadRoomCode(byte[] b) => Reader(b).ReadString();
+
+        /// <summary>Standard Elo with K = 32. Returns the change for player A (B gets the negative).</summary>
+        public static int EloDelta(int ratingA, int ratingB, bool aWon)
+        {
+            double expected = 1.0 / (1.0 + Math.Pow(10, (ratingB - ratingA) / 400.0));
+            return (int)Math.Round(32 * ((aWon ? 1 : 0) - expected));
+        }
+
+        /// <summary>Tier index 0..5 (Bronze, Silver, Gold, Platinum, Diamond, Neon).</summary>
+        public static int Tier(int rating) => rating < 900 ? 0 : rating < 1100 ? 1 : rating < 1300 ? 2 : rating < 1500 ? 3 : rating < 1700 ? 4 : 5;
         /// <summary>"host" or "host:port" → (host, port).</summary>
         public static (string host, int port) ParseAddress(string address)
         {

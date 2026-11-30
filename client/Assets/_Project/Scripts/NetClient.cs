@@ -19,6 +19,10 @@ namespace NeonShift.Client
         public string RivalName { get; private set; } = "";
         public Action<byte> OnEmote;
         public Action<byte, List<BoardEntry>> OnBoard;
+        /// <summary>(rating, change, season) after connecting and after every ranked match.</summary>
+        public Action<int, int, int> OnRating;
+        /// <summary>Private room code you created, or "" when a join code was not found.</summary>
+        public Action<string> OnRoomCode;
 
         NetManager _net;
         NetPeer _peer;
@@ -35,7 +39,7 @@ namespace NeonShift.Client
                 St = State.Connected;
                 Send(Lockstep.Hello(_me));
                 foreach (var m in _pending) Send(m);
-                if (_pending.Exists(m => m.Length > 0 && m[0] == Lockstep.MsgFindMatch)) St = State.Waiting;
+                if (_pending.Exists(IsMatchMsg)) St = State.Waiting;
                 _pending.Clear();
             };
             _listener.PeerDisconnectedEvent += (p, info) => St = St == State.Playing ? State.RivalLeft : State.Failed;
@@ -59,6 +63,12 @@ namespace NeonShift.Client
                         St = State.RivalLeft; break;
                     case Lockstep.MsgBoard:
                         var b = Lockstep.ReadBoard(d); OnBoard?.Invoke(b.board, b.entries); break;
+                    case Lockstep.MsgRating:
+                        var rt = Lockstep.ReadRating(d); OnRating?.Invoke(rt.rating, rt.delta, rt.season); break;
+                    case Lockstep.MsgRoomCode:
+                        var code = Lockstep.ReadRoomCode(d);
+                        if (code.Length == 0 && St == State.Waiting) St = State.Connected;
+                        OnRoomCode?.Invoke(code); break;
                 }
             };
         }
@@ -67,7 +77,7 @@ namespace NeonShift.Client
         public void Request(string address, PlayerInfo me, byte[] message)
         {
             _me = me;
-            if (_peer != null && (St == State.Connected || St == State.Waiting)) { Send(message); if (message[0] == Lockstep.MsgFindMatch) St = State.Waiting; return; }
+            if (_peer != null && (St == State.Connected || St == State.Waiting)) { Send(message); if (IsMatchMsg(message)) St = State.Waiting; return; }
             _pending.Add(message);
             if (St == State.Connecting) return;
             Stop(keepPending: true);
@@ -79,6 +89,10 @@ namespace NeonShift.Client
         }
 
         public void FindMatch(string address, PlayerInfo me) => Request(address, me, Lockstep.FindMatch());
+        public void CreateRoom(string address, PlayerInfo me) => Request(address, me, Lockstep.CreateRoom());
+        public void JoinRoom(string address, PlayerInfo me, string code) => Request(address, me, Lockstep.JoinRoom(code));
+
+        static bool IsMatchMsg(byte[] m) => m.Length > 0 && (m[0] == Lockstep.MsgFindMatch || m[0] == Lockstep.MsgCreateRoom || m[0] == Lockstep.MsgJoinRoom);
 
         public void Poll() => _net?.PollEvents();
 

@@ -61,6 +61,13 @@ namespace NeonShift.Client
         int _hintsUsed;
         Color _rivalColor;
 
+        // online extras: bot fallback when nobody is searching, private rooms, end-of-match rewards
+        const float BotFallbackSeconds = 12f;
+        float _searchStart = -1;
+        bool _fakeOnline, _xpDoubled;
+        string _botName = "", _roomCode = "", _overXpText = "";
+        int _lastXp;
+
         // replay
         Simulation _replay;
         int _replayEnd;
@@ -121,16 +128,26 @@ namespace NeonShift.Client
             var uiGo = new GameObject("UI");
             uiGo.AddComponent<UIDocument>().panelSettings = Resources.Load<PanelSettings>("NeonPanel");
             _ui = uiGo.AddComponent<GameUI>();
-            _ui.OnVsAi = () => StartMatch(MatchKind.VsAi);
+            _ui.OnVsAi = () => { _fakeOnline = false; StartMatch(MatchKind.VsAi); };
             _ui.OnDaily = () => StartMatch(MatchKind.Daily);
             _ui.OnTutorial = () => { _tutStep = 0; StartMatch(MatchKind.Tutorial); };
             _ui.OnLevel = (w, i) => { _world = w; _levelIndex = i; StartMatch(MatchKind.Campaign); };
-            _ui.OnOnline = host => { _net.FindMatch(host, Settings.Me); _ui.OnlineStatus("searching"); };
+            _ui.OnOnline = host => { _net.FindMatch(host, Settings.Me); _ui.OnlineStatus("searching"); _searchStart = Time.time; };
+            _ui.OnCreateRoom = () => { _searchStart = -1; _net.CreateRoom(Settings.ServerAddress, Settings.Me); _ui.OnlineStatus("searching"); };
+            _ui.OnJoinRoom = code => { if (code.Length == 0) return; _searchStart = -1; _net.JoinRoom(Settings.ServerAddress, Settings.Me, code); _ui.OnlineStatus("searching"); };
+            _ui.OnShareRoom = () => ShareText(Loc.F("shareRoom", _roomCode));
+            _net.OnRoomCode = code => { _roomCode = code; _ui.RoomCode(code); };
+            _net.OnRating = (rating, delta, season) =>
+            {
+                Progress.Rating = rating; Progress.Season = season;
+                if (delta != 0 && _screen == Screen2.Over && _kind == MatchKind.Online)
+                    _ui.OverXp(_overXpText + "\n" + Loc.F("ratingDelta", (delta > 0 ? "+" : "") + delta, Progress.TierName(rating)));
+            };
             _ui.OnLeaderboard = () => _ui.ShowLeaderboard();
             _ui.OnLbQuery = (kind, country) =>
                 _net.Request(Settings.ServerAddress, Settings.Me, NeonShift.Protocol.Lockstep.Query(kind, Settings.Today, country ? Settings.Country : ""));
             _net.OnBoard = (kind, entries) => _ui.SetBoard(kind, entries);
-            _ui.OnCancelOnline = () => _net.Stop();
+            _ui.OnCancelOnline = () => { _net.Stop(); _searchStart = -1; };
             _ui.OnBackToMenu = ToMenu;
             _ui.OnRotL = () => Push(ActionType.LensLeft); _ui.OnRotR = () => Push(ActionType.LensRight);
             _ui.OnShield = () => Push(ActionType.Shield); _ui.OnOverdrive = () => Push(ActionType.Overdrive);
@@ -155,7 +172,7 @@ namespace NeonShift.Client
             Neon.ClearCache();
             _cam.backgroundColor = Neon.Bg;
             RenderSettings.fogColor = Neon.Bg;
-            RenderSettings.ambientLight = Neon.Ramadan ? Neon.Hex("#24425e") : Neon.Hex("#3b2f7a");
+            RenderSettings.ambientLight = Neon.Ambient;
             _lights[0].color = Neon.Magenta; _lights[1].color = Neon.Cyan;
             _starMat.SetColor("_BaseColor", Neon.Stars * 1.5f);
             _board.BuildDeco();
@@ -178,8 +195,35 @@ namespace NeonShift.Client
             _splash.gameObject.SetActive(true);
             _synth.Overdrive = _synth.SuddenDeath = false;
             Time.timeScale = 1;
+            _searchStart = -1;
+            _fakeOnline = false;
+            int reward = Settings.TutorialDone ? Progress.ClaimDailyReward() : 0;
             _ui.Show("menu");
+            if (reward > 0)
+            {
+                _ui.Toast(Loc.F("dailyReward", reward, Progress.LoginStreak), Neon.Yellow);
+                _synth.Sfx(784, .4f, .1f, 1568, 3);
+                Haptics.Play(Haptics.Kind.Medium);
+            }
         }
+
+        /// <summary>Nobody else is searching: start a clearly labelled practice match against a bot at your rating.</summary>
+        void StartBotFallback()
+        {
+            _net.Stop();
+            _searchStart = -1;
+            _fakeOnline = true;
+            _botName = Loc.T("practiceRival");
+            StartMatch(MatchKind.VsAi);
+            _ui.Hint("noRivalFound");
+        }
+
+        void ShareText(string text)
+        {
+            if (!Share.Text(text)) _ui.Toast(Loc.T("copied"), Neon.Cyan);
+        }
+
+        static string StarsText(int stars) => new string('★', Mathf.Clamp(stars, 0, 3)) + new string('☆', 3 - Mathf.Clamp(stars, 0, 3));
 
         void StartMatch(MatchKind kind)
         {
@@ -195,7 +239,9 @@ namespace NeonShift.Client
                 case MatchKind.Tutorial: _level = Campaign.Tutorial(_tutStep); _config = MatchConfig.ForLevel(_level); break;
             }
             _sim = new Simulation(_seed, _config);
-            _bot = kind == MatchKind.VsAi ? new Bot(_seed * 2654435761u, _ui.Difficulty) : null;
+            // bot fallback plays at roughly your ranked level
+            int botLevel = _fakeOnline ? (Progress.Rating < 950 ? 0 : Progress.Rating < 1150 ? 1 : 2) : _ui.Difficulty;
+            _bot = kind == MatchKind.VsAi ? new Bot(_seed * 2654435761u, botLevel) : null;
 
             // rival signature colour tints the junk you receive
             if (kind == MatchKind.Online)
@@ -220,6 +266,8 @@ namespace NeonShift.Client
             bool solo = _config.Solo;
             _ui.Show("hud");
             _ui.SetupHud(solo, kind == MatchKind.Campaign || kind == MatchKind.Daily, kind != MatchKind.Tutorial);
+            if (kind == MatchKind.Online) _ui.RivalName(_net.RivalName);
+            else if (kind == MatchKind.VsAi && _fakeOnline) _ui.RivalName(_botName);
             _ui.Hint(_level != null ? _level.HintKey : "");
             _ui.PulseArrows(kind == MatchKind.Tutorial && _tutStep == 2);
             _screen = Screen2.Playing;
@@ -250,7 +298,8 @@ namespace NeonShift.Client
                 case Screen2.Menu:
                     SplashCamera(-.6f);
                     _ui.MenuIdle();
-                    if (_net.St == NetClient.State.Playing) StartMatch(MatchKind.Online);
+                    if (_net.St == NetClient.State.Playing) { _searchStart = -1; _fakeOnline = false; StartMatch(MatchKind.Online); }
+                    else if (_searchStart > 0 && _net.St == NetClient.State.Waiting && Time.time - _searchStart > BotFallbackSeconds) StartBotFallback();
                     else if (_net.St == NetClient.State.Failed) { _ui.OnlineStatus("noServer"); _ui.LbStatus("noServer"); _net.Stop(); }
                     break;
                 case Screen2.Playing:
@@ -416,6 +465,7 @@ namespace NeonShift.Client
                 case EventKind.Placed when mine:
                     _synth.Sfx(300 + e.A * 60, .08f, .12f);
                     _board.Drop(e.Pos, (Chroma)e.B);
+                    if (live) Haptics.Play(Haptics.Kind.Light);
                     if (live && _kind == MatchKind.Tutorial && _tutStep == 0) StartCoroutine(NextTutorial());
                     break;
 
@@ -439,6 +489,7 @@ namespace NeonShift.Client
                     {
                         _voice.Say(e.Clear.Bombs > 0 ? "bomb" : prism ? "prism" : combo >= 3 ? "combo" : e.OnBeat ? "onbeat" : "chroma");
                         if (prism || e.Clear.Bombs > 0) StartCoroutine(HitStop());
+                        Haptics.Play(prism || e.Clear.Bombs > 0 || combo >= 3 ? Haptics.Kind.Heavy : Haptics.Kind.Medium);
                     }
                     break;
                 }
@@ -459,6 +510,7 @@ namespace NeonShift.Client
                     _ui.Toast(Loc.T("cooling"), Color.gray); break;
                 case EventKind.Incoming when mine:
                     _ui.Warn(); _synth.Sfx(880, .12f, .05f, 440, 1);
+                    if (live) Haptics.Play(Haptics.Kind.Medium);
                     if (e.A == (int)EffectKind.Paint) _board.PaintComet(new Vector2(Loc.IsRtl ? .92f : .08f, .72f), false, _rivalColor);
                     break;
                 case EventKind.StaticHit when mine:
@@ -468,7 +520,7 @@ namespace NeonShift.Client
                 case EventKind.ForcedShift when mine:
                     _board.Rotate(e.A); _ui.Toast(Loc.T("forced"), Neon.Yellow); break;
                 case EventKind.Painted when mine && e.A > 0:
-                    _board.Flash(); _ui.Toast($"{Loc.T("painted")} x{e.A}", _rivalColor); break;
+                    _board.Flash(); _ui.Toast($"{Loc.T("painted")} x{e.A}", _rivalColor); if (live) Haptics.Play(Haptics.Kind.Medium); break;
                 case EventKind.PaintCombo when mine:
                     _ui.Toast(Loc.F("paintCombo", e.B), Neon.Magenta); if (live) _voice.Say("paint", true);
                     _synth.Sfx(660, .5f, .1f, 1320, 3);
@@ -556,7 +608,8 @@ namespace NeonShift.Client
         }
 
         // =====================================================================
-        void Finish(bool win)
+        /// <param name="afterReplay">true when coming back from the best-moment replay: show the screen again, no rewards/ads/submits.</param>
+        void Finish(bool win, bool afterReplay = false)
         {
             _screen = Screen2.Over;
             _synth.Overdrive = _synth.SuddenDeath = false;
@@ -564,17 +617,28 @@ namespace NeonShift.Client
             Time.timeScale = 1;
             var me = _sim.Players[_me]; var rival = _sim.Players[1 - _me];
             if (_kind == MatchKind.Online) _net.LeaveMatch();
-            Ads.I?.OnMatchFinished();
+            bool online = _kind == MatchKind.Online || _fakeOnline;
+            int stars = win && _level != null ? _level.Stars(me.Drops) : 0;
 
+            if (!afterReplay)
+            {
+                Progress.CountMatch();
+                Ads.I?.OnMatchFinished(win);
+                if (win) Haptics.Play(Haptics.Kind.Heavy);
+                _xpDoubled = false;
+                _lastXp = Progress.MatchXp(win, _kind == MatchKind.Online, stars);
+                _overXpText = GrantXp(_lastXp);
+            }
+
+            var buttons = new List<(string, Action)>();
+            string share;
             switch (_kind)
             {
                 case MatchKind.Campaign:
                 {
-                    int stars = win ? _level.Stars(me.Drops) : 0;
-                    if (win) { Settings.SetStars(_level.Id, stars); _voice.Say("level", true); }
-                    else _voice.Say("lose", true);
+                    if (win && !afterReplay) { Settings.SetStars(_level.Id, stars); _voice.Say("level", true); }
+                    else if (!afterReplay) _voice.Say("lose", true);
                     bool hasNext = _levelIndex + 1 < Campaign.LevelsPerWorld || _world + 1 < Campaign.Worlds;
-                    var buttons = new List<(string, Action)>();
                     if (win && hasNext) buttons.Add(("next", () =>
                     {
                         if (++_levelIndex >= Campaign.LevelsPerWorld) { _levelIndex = 0; _world++; }
@@ -582,34 +646,76 @@ namespace NeonShift.Client
                     }));
                     buttons.Add(("retry", () => StartMatch(MatchKind.Campaign)));
                     if (win) buttons.Add(("replay", StartReplay));
-                    buttons.Add(("menu", ToMenu));
+                    share = win ? Loc.F("shareLevel", _level.Id.ToUpperInvariant(), StarsText(stars)) : null;
+                    AddRewardButtons(buttons, share);
                     _ui.Over(win ? "levelClear" : "failed", win ? Neon.Cyan : Neon.Magenta,
                              $"{_level.Id.ToUpperInvariant()}   {me.Score:N0}", stars, buttons.ToArray());
                     break;
                 }
                 case MatchKind.Daily:
-                    if (win)
+                    if (win && !afterReplay)
                     {
                         Settings.DailyWon(Settings.Today, me.Drops); _voice.Say("level", true);
                         var moves = new List<(byte, byte)>();
                         foreach (var step in _log) if (step[0].Action == ActionType.Place) moves.Add((step[0].X, step[0].Z));
                         _net.Request(Settings.ServerAddress, Settings.Me, NeonShift.Protocol.Lockstep.DailySubmit(Settings.Today, moves));
                     }
-                    else _voice.Say("lose", true);
+                    else if (!afterReplay) _voice.Say("lose", true);
+                    buttons.Add(("retry", () => StartMatch(MatchKind.Daily)));
+                    buttons.Add(("replay", StartReplay));
+                    share = win ? Loc.F("shareDaily", DateTime.Now.ToString("yyyy-MM-dd"), StarsText(stars), me.Drops, Settings.Streak) : null;
+                    AddRewardButtons(buttons, share);
                     _ui.Over(win ? "levelClear" : "failed", win ? Neon.Cyan : Neon.Magenta,
-                             Loc.F("dailyInfo", Settings.DailyBest(Settings.Today), Settings.Streak), win ? _level.Stars(me.Drops) : 0,
-                             ("retry", () => StartMatch(MatchKind.Daily)), ("replay", StartReplay), ("menu", ToMenu));
+                             Loc.F("dailyInfo", Settings.DailyBest(Settings.Today), Settings.Streak), stars, buttons.ToArray());
                     break;
                 default:
-                    _voice.Say(win ? "win" : "lose", true);
-                    if (_kind == MatchKind.Online)
-                        _ui.Over(win ? "win" : "lose", win ? Neon.Cyan : Neon.Magenta, $"{me.Score:N0}  —  {rival.Score:N0}", 0,
-                                 ("replay", StartReplay), ("online", () => { ToMenu(); _ui.Show("online"); }), ("menu", ToMenu));
-                    else
-                        _ui.Over(win ? "win" : "lose", win ? Neon.Cyan : Neon.Magenta, $"{me.Score:N0}  —  {rival.Score:N0}", 0,
-                                 ("again", () => StartMatch(MatchKind.VsAi)), ("replay", StartReplay), ("menu", ToMenu));
+                    if (!afterReplay) _voice.Say(win ? "win" : "lose", true);
+                    buttons.Add(("replay", StartReplay));
+                    if (online) buttons.Add(("online", () => { ToMenu(); _ui.Show("online"); }));
+                    else buttons.Add(("again", () => StartMatch(MatchKind.VsAi)));
+                    share = Loc.F("shareMatch", me.Score.ToString("N0"), win ? "🏆" : "");
+                    AddRewardButtons(buttons, share);
+                    _ui.Over(win ? "win" : "lose", win ? Neon.Cyan : Neon.Magenta, $"{me.Score:N0}  —  {rival.Score:N0}", 0, buttons.ToArray());
                     break;
             }
+            _ui.OverXp(_overXpText);
+        }
+
+        /// <summary>Share + "watch an ad for double XP" + menu, added to every end screen.</summary>
+        void AddRewardButtons(List<(string, Action)> buttons, string share)
+        {
+            if (share != null) buttons.Add(("share", () => ShareText(share)));
+            if (!_xpDoubled && Ads.I != null && Ads.I.RewardedAvailable)
+                buttons.Add(("doubleXp", () =>
+                {
+                    if (_xpDoubled) return;
+                    Ads.I.ShowRewarded(() =>
+                    {
+                        _xpDoubled = true;
+                        _overXpText = GrantXp(_lastXp);
+                        _ui.OverXp(_overXpText);
+                    });
+                }));
+            buttons.Add(("menu", ToMenu));
+        }
+
+        /// <summary>Adds XP and returns the end-screen line ("+80 XP", level up, theme unlocks).</summary>
+        string GrantXp(int amount)
+        {
+            int before = Progress.Level;
+            int ups = Progress.AddXp(amount, out int added);
+            string text = Loc.F("xpGain", added);
+            if (ups > 0)
+            {
+                text += "   " + Loc.F("levelUp", Progress.Level);
+                for (int t = 0; t < Progress.ThemeCount; t++)
+                {
+                    int at = Progress.ThemeUnlockAt(t);
+                    if (at > before && at <= Progress.Level) text += "\n" + Loc.F("unlockedTheme", Loc.T(Neon.ThemeKeys[t]));
+                }
+                _voice.Say("level", true);
+            }
+            return text;
         }
 
         // =====================================================================
@@ -655,7 +761,7 @@ namespace NeonShift.Client
                 _board.AutoOrbit = false;
                 _sim = _replayKeep;
                 _ui.Banner("");
-                Finish(_sim.Winner == _me);
+                Finish(_sim.Winner == _me, afterReplay: true);
             }
         }
 

@@ -4,7 +4,7 @@
 **Package / Bundle ID:** com.neonshift.arena
 **Category:** Games → Puzzle
 **Content rating:** Everyone / 4+ (no violence, no chat; players can choose a display name and send colour-splash emotes)
-**Price:** Free · no ads · no in-app purchases (in this version)
+**Price:** Free · ads (AdMob) · no in-app purchases
 
 ---
 
@@ -19,7 +19,9 @@ Neon Shift: Arena is a 3D colour-mixing puzzle battler.
 Drop glowing light-blocks into a 6×6×6 arena. Fill a row with one colour for a CHROMA BURST, or mix red + green + blue for a PRISM BURST. Then rotate your view — and the colours you see are painted straight onto your rival's board.
 
 • Real-time 1v1 battles online or against the AI
-• 18 hand-tuned campaign levels across a colour-wheel world map
+• 60 campaign levels across a colour-wheel world map
+• Ranked seasons (Bronze → Neon) and private rooms to challenge friends with a code
+• Level up, earn daily rewards and unlock new arena themes
 • A new Daily Puzzle every day — same puzzle for everyone, with world and country leaderboards
 • Special blocks: Prism, Bomb, Ice and Mirror
 • Beat-synced music: clear on the beat for double points, fill HEAT for OVERDRIVE
@@ -42,7 +44,9 @@ Drop glowing light-blocks into a 6×6×6 arena. Fill a row with one colour for a
 أسقط مكعبات الضوء في ساحة 6×6×6. املأ صفًا بلون واحد لتحصل على «انفجار لوني»، أو امزج الأحمر والأخضر والأزرق لتحصل على «انفجار المنشور». ثم دوّر زاوية الرؤية — فتتحول الألوان التي تراها إلى طلاء على لوحة منافسك!
 
 • معارك 1 ضد 1 مباشرة أونلاين أو ضد الذكاء الاصطناعي
-• 18 مرحلة في حملة على شكل عجلة ألوان
+• 60 مرحلة في حملة على شكل عجلة ألوان
+• مواسم مصنّفة (من البرونزي إلى النيون) وغرف خاصة لتحدي أصدقائك برمز
+• ارتقِ بالمستوى، واحصل على مكافآت يومية، وافتح مظاهر جديدة للساحة
 • لغز يومي جديد — نفس اللغز للجميع مع لوحات صدارة عالمية ولكل دولة
 • مكعبات خاصة: المنشور، القنبلة، الجليد، والمرآة
 • موسيقى متزامنة مع الإيقاع: امسح مع الإيقاع لتضاعف نقاطك

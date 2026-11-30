@@ -9,13 +9,24 @@ namespace NeonShift.Client
     {
         // ---------- themes ----------
         public static bool Ramadan => Settings.Theme == 1;
-        public static Color Bg => Ramadan ? Hex("#06182b") : Hex("#0b0620");
-        public static Color Cyan => Ramadan ? Hex("#2ee6c5") : Hex("#29f3ff");
-        public static Color Magenta => Ramadan ? Hex("#ffcc4d") : Hex("#ff3df2");
+        static int T => Mathf.Clamp(Settings.Theme, 0, 3);
+        //                                         Neon        Ramadan     Sunset      Emerald
+        static readonly string[] BgHex      = { "#0b0620", "#06182b", "#1c0714", "#03140f" };
+        static readonly string[] CyanHex    = { "#29f3ff", "#2ee6c5", "#ffb347", "#3dffb0" };
+        static readonly string[] MagentaHex = { "#ff3df2", "#ffcc4d", "#ff4f7b", "#c6ff3d" };
+        static readonly string[] VioletHex  = { "#7a5cff", "#3d7bd9", "#c2477a", "#1f9e74" };
+        static readonly string[] FloorHex   = { "#160b3a", "#0b2540", "#2e0c1f", "#062a1f" };
+        static readonly string[] StarsHex   = { "#b9a8ff", "#ffe9b0", "#ffc9a8", "#b0ffd9" };
+        static readonly string[] AmbientHex = { "#3b2f7a", "#24425e", "#5e2a3b", "#1f4f3d" };
+        public static readonly string[] ThemeKeys = { "themeNeon", "themeRamadan", "themeSunset", "themeEmerald" };
+        public static Color Bg => Hex(BgHex[T]);
+        public static Color Cyan => Hex(CyanHex[T]);
+        public static Color Magenta => Hex(MagentaHex[T]);
         public static Color Yellow => Hex("#ffe23d");
-        public static Color Violet => Ramadan ? Hex("#3d7bd9") : Hex("#7a5cff");
-        public static Color Floor => Ramadan ? Hex("#0b2540") : Hex("#160b3a");
-        public static Color Stars => Ramadan ? Hex("#ffe9b0") : Hex("#b9a8ff");
+        public static Color Violet => Hex(VioletHex[T]);
+        public static Color Floor => Hex(FloorHex[T]);
+        public static Color Stars => Hex(StarsHex[T]);
+        public static Color Ambient => Hex(AmbientHex[T]);
 
         public static Color Hex(string h) { ColorUtility.TryParseHtmlString(h, out var c); return c; }
 

@@ -84,6 +84,18 @@ namespace NeonShift.Client
             ["stars"] = "★ {0}",
             ["leaderboard"] = "LEADERBOARD", ["todayBoard"] = "TODAY'S PUZZLE", ["winsBoard"] = "ONLINE WINS", ["world"] = "WORLD", ["myCountry"] = "MY COUNTRY",
             ["name"] = "YOUR NAME", ["loading"] = "LOADING…", ["noEntries"] = "NO ENTRIES YET — BE THE FIRST!", ["dropsUnit"] = "DROPS", ["winsUnit"] = "WINS", ["submitted"] = "SCORE SUBMITTED", ["vsName"] = "VS {0}",
+            ["haptics"] = "VIBRATION", ["themeSunset"] = "SUNSET", ["themeEmerald"] = "EMERALD", ["locked"] = "LOCKED · LEVEL {0}",
+            ["lvl"] = "LEVEL {0}   {1}/{2} XP", ["xpGain"] = "+{0} XP", ["levelUp"] = "LEVEL UP!  {0}", ["unlockedTheme"] = "NEW THEME UNLOCKED: {0}",
+            ["dailyReward"] = "DAILY REWARD +{0} XP  ·  DAY {1}", ["eventBanner"] = "RAMADAN EVENT · DOUBLE XP",
+            ["share"] = "SHARE", ["copied"] = "COPIED — PASTE IT ANYWHERE", ["doubleXp"] = "WATCH AD: DOUBLE XP",
+            ["rankedBoard"] = "RANKED", ["ratingUnit"] = "PTS", ["ratingInfo"] = "RANK: {0}  ·  {1} PTS", ["ratingDelta"] = "{0} PTS  ({1})",
+            ["tier0"] = "BRONZE", ["tier1"] = "SILVER", ["tier2"] = "GOLD", ["tier3"] = "PLATINUM", ["tier4"] = "DIAMOND", ["tier5"] = "NEON",
+            ["createRoom"] = "PLAY A FRIEND", ["joinRoom"] = "JOIN WITH CODE", ["roomCode"] = "ROOM CODE {0} — SEND IT TO YOUR FRIEND",
+            ["roomNotFound"] = "ROOM NOT FOUND", ["shareCode"] = "SEND CODE", ["practiceRival"] = "PRACTICE RIVAL", ["noRivalFound"] = "NO ONE ONLINE — PRACTICE MATCH",
+            ["shareDaily"] = "Neon Shift Daily {0}\n{1} solved in {2} drops · streak {3} 🔥\nCan you beat me?",
+            ["shareMatch"] = "I scored {0} in Neon Shift: Arena {1}\nThink you can beat me?",
+            ["shareLevel"] = "I cleared level {0} in Neon Shift: Arena {1}",
+            ["shareRoom"] = "Play me in Neon Shift: Arena! ONLINE 1V1 → JOIN WITH CODE → {0}",
         };
 
         static readonly Dictionary<string, string> Ar = new Dictionary<string, string>
@@ -138,6 +150,18 @@ namespace NeonShift.Client
             ["stars"] = "★ {0}",
             ["leaderboard"] = "لوحة الصدارة", ["todayBoard"] = "لغز اليوم", ["winsBoard"] = "انتصارات أونلاين", ["world"] = "العالم", ["myCountry"] = "دولتي",
             ["name"] = "اسمك", ["loading"] = "جارٍ التحميل…", ["noEntries"] = "لا توجد نتائج بعد — كن الأول!", ["dropsUnit"] = "إسقاطات", ["winsUnit"] = "انتصارات", ["submitted"] = "تم إرسال النتيجة", ["vsName"] = "ضد {0}",
+            ["haptics"] = "الاهتزاز", ["themeSunset"] = "الغروب", ["themeEmerald"] = "الزمرد", ["locked"] = "مقفل · المستوى {0}",
+            ["lvl"] = "المستوى {0}   {1}/{2} XP", ["xpGain"] = "+{0} XP", ["levelUp"] = "ترقية!  {0}", ["unlockedTheme"] = "مظهر جديد: {0}",
+            ["dailyReward"] = "مكافأة اليوم +{0} XP  ·  اليوم {1}", ["eventBanner"] = "حدث رمضان · ضعف الخبرة",
+            ["share"] = "مشاركة", ["copied"] = "تم النسخ — الصقه في أي مكان", ["doubleXp"] = "شاهد إعلانًا: ضعف الخبرة",
+            ["rankedBoard"] = "المصنّف", ["ratingUnit"] = "نقطة", ["ratingInfo"] = "الرتبة: {0}  ·  {1} نقطة", ["ratingDelta"] = "{0} نقطة  ({1})",
+            ["tier0"] = "برونزي", ["tier1"] = "فضي", ["tier2"] = "ذهبي", ["tier3"] = "بلاتيني", ["tier4"] = "ماسي", ["tier5"] = "نيون",
+            ["createRoom"] = "العب مع صديق", ["joinRoom"] = "انضم بالرمز", ["roomCode"] = "رمز الغرفة {0} — أرسله لصديقك",
+            ["roomNotFound"] = "الغرفة غير موجودة", ["shareCode"] = "أرسل الرمز", ["practiceRival"] = "منافس تدريبي", ["noRivalFound"] = "لا يوجد لاعبون الآن — مباراة تدريبية",
+            ["shareDaily"] = "لغز نيون شيفت اليومي {0}\n{1} حللته في {2} إسقاطات · سلسلة {3} 🔥\nهل تستطيع التفوق علي؟",
+            ["shareMatch"] = "حققت {0} نقطة في Neon Shift: Arena {1}\nهل تستطيع هزيمتي؟",
+            ["shareLevel"] = "أنهيت المرحلة {0} في Neon Shift: Arena {1}",
+            ["shareRoom"] = "العب ضدي في Neon Shift: Arena! مباراة أونلاين ← انضم بالرمز ← {0}",
         };
     }
 }

@@ -16,13 +16,19 @@ namespace NeonShift.Client
         public Action OnVsAi, OnTutorial, OnDaily, OnRotL, OnRotR, OnShield, OnOverdrive, OnEmote, OnHint, OnCancelOnline, OnBackToMenu;
         public Action<int, int> OnLevel;
         public Action<string> OnOnline;
+        public Action OnCreateRoom, OnShareRoom;
+        public Action<string> OnJoinRoom;
         public Action OnSettingsChanged;
         public int Difficulty = 1;
 
         Font _latin, _arabic;
         Texture2D _icon, _mini, _fogTex, _splatTex, _prevL, _prevR;
         VisualElement _root, _splash, _menu, _how, _settings, _campaign, _online, _hud, _over, _lb, _lbList;
-        Label _lbStatus; byte _lbKind; bool _lbCountry; readonly Button[] _lbTabs = new Button[4];
+        Label _lbStatus; byte _lbKind; bool _lbCountry; readonly Button[] _lbTabs = new Button[5];
+        Label _levelInfo, _eventInfo, _ratingInfo, _overXp, _rivalLabel;
+        VisualElement _levelBar;
+        Button _shareCodeBtn;
+        TextField _codeField;
         VisualElement _logo, _menuLogo, _barFill, _fog, _warn, _heatFill, _topBar, _meCard, _oppCard, _bottom, _versusBtns, _soloBtns;
         VisualElement _splatScreen, _splatMini, _prevLEl, _prevREl, _overStars, _overButtons, _wheel, _levelRow, _sigRow;
         Label _heatLabel;
@@ -199,8 +205,27 @@ namespace NeonShift.Client
         void BuildMenu()
         {
             _menu = Panel(new Color(.04f, .02f, .12f, .55f));
-            _menuLogo = Logo(190); _menuLogo.style.marginBottom = 18;
+            _menuLogo = Logo(190); _menuLogo.style.marginBottom = 10;
             _menu.Add(_menuLogo);
+
+            // player level + XP bar, seasonal event
+            _levelInfo = Text("", 20, Color.white, false);
+            _menu.Add(_levelInfo);
+            var bar = new VisualElement { pickingMode = PickingMode.Ignore };
+            bar.style.width = 420; bar.style.height = 10; bar.style.marginTop = 4; bar.style.marginBottom = 8;
+            bar.style.backgroundColor = new Color(1, 1, 1, .1f); Border(bar, 0, Color.clear, 5);
+            _levelBar = new VisualElement { pickingMode = PickingMode.Ignore };
+            _levelBar.style.height = Length.Percent(100); _levelBar.style.backgroundColor = Neon.Yellow;
+            bar.Add(_levelBar); _menu.Add(bar);
+            _eventInfo = Text("eventBanner", 22, Neon.Yellow); _eventInfo.style.unityFontStyleAndWeight = FontStyle.Bold; _eventInfo.style.marginBottom = 6;
+            _menu.Add(_eventInfo);
+            _refreshers.Add(() =>
+            {
+                int lvl = Progress.LevelOf(Progress.Xp, out int into, out int need);
+                _levelInfo.text = Loc.F("lvl", lvl, into, need); ApplyFont(_levelInfo, true);
+                _levelBar.style.width = Length.Percent(100f * into / need);
+                _eventInfo.style.display = Progress.EventActive ? DisplayStyle.Flex : DisplayStyle.None;
+            });
 
             var grid = new VisualElement { pickingMode = PickingMode.Ignore };
             grid.style.flexDirection = FlexDirection.Row; grid.style.flexWrap = Wrap.Wrap; grid.style.justifyContent = Justify.Center;
@@ -260,13 +285,33 @@ namespace NeonShift.Client
             _settings = Panel(new Color(.03f, .01f, .1f, .94f));
             Button Toggle(string key, Func<string> state, Action flip)
             {
-                var b = Btn(key, () => { flip(); OnSettingsChanged?.Invoke(); }, Neon.Cyan, 640, 72, 24);
+                var b = Btn(key, () => { flip(); OnSettingsChanged?.Invoke(); }, Neon.Cyan, 640, 60, 22);
                 _refreshers.Add(() => { b.text = $"{Loc.T(key)}:  {state()}"; ApplyFont(b, true); });
                 return b;
             }
-            _settings.Add(Toggle("theme", () => Loc.T(Settings.Theme == 1 ? "themeRamadan" : "themeNeon"), () => Settings.Theme = 1 - Settings.Theme));
+            _settings.Add(Toggle("theme", () => Loc.T(Neon.ThemeKeys[Mathf.Clamp(Settings.Theme, 0, Progress.ThemeCount - 1)]), () =>
+            {
+                // cycle through unlocked themes only
+                int t = Settings.Theme;
+                for (int i = 0; i < Progress.ThemeCount; i++)
+                {
+                    t = (t + 1) % Progress.ThemeCount;
+                    if (Progress.ThemeUnlocked(t)) break;
+                }
+                Settings.Theme = t;
+            }));
+            var lockInfo = Text("", 18, new Color(1, 1, 1, .55f), false);
+            _refreshers.Add(() =>
+            {
+                var parts = new List<string>();
+                for (int t = 0; t < Progress.ThemeCount; t++)
+                    if (!Progress.ThemeUnlocked(t)) parts.Add($"{Loc.T(Neon.ThemeKeys[t])}: {Loc.F("locked", Progress.ThemeUnlockAt(t))}");
+                lockInfo.text = string.Join("   ", parts); ApplyFont(lockInfo, true);
+            });
+            _settings.Add(lockInfo);
             _settings.Add(Toggle("colorBlind", () => Loc.T(Settings.ColorBlind ? "on" : "off"), () => Settings.ColorBlind = !Settings.ColorBlind));
             _settings.Add(Toggle("voice", () => Loc.T(Settings.Voice ? "on" : "off"), () => Settings.Voice = !Settings.Voice));
+            _settings.Add(Toggle("haptics", () => Loc.T(Settings.Haptics ? "on" : "off"), () => Settings.Haptics = !Settings.Haptics));
             var nameRow = Row();
             nameRow.Add(Text("name", 22, new Color(1, 1, 1, .8f)));
             var nameField = new TextField { value = Settings.PlayerName, maxLength = 16 };
@@ -274,7 +319,7 @@ namespace NeonShift.Client
             nameField.RegisterValueChangedCallback(e => Settings.PlayerName = e.newValue);
             nameRow.Add(nameField);
             _settings.Add(nameRow);
-            var langBtn = Btn("lang", Loc.Toggle, Neon.Yellow, 640, 72, 24);
+            var langBtn = Btn("lang", Loc.Toggle, Neon.Yellow, 640, 60, 22);
             _settings.Add(langBtn);
 
             var sigLabel = Text("signature", 22, new Color(1, 1, 1, .8f)); sigLabel.style.marginTop = 14;
@@ -284,7 +329,7 @@ namespace NeonShift.Client
             {
                 int idx = i;
                 var sw = new Button(() => { Settings.Signature = idx; OnSettingsChanged?.Invoke(); }) { text = "" };
-                sw.style.width = sw.style.height = 70; Margin(sw, 8);
+                sw.style.width = sw.style.height = 60; Margin(sw, 6);
                 sw.style.backgroundColor = Neon.Of(Settings.SignatureColors[i]);
                 Border(sw, 3, Color.white, 35);
                 _sigRow.Add(sw);
@@ -306,16 +351,21 @@ namespace NeonShift.Client
             _campaign = Panel(new Color(.03f, .01f, .1f, .9f));
             _wheel = new VisualElement { pickingMode = PickingMode.Ignore };
             _wheel.style.width = _wheel.style.height = 620;
-            _campaign.Add(_wheel);
+            var layout = Row(); layout.style.alignItems = Align.Center;
+            layout.Add(_wheel);
+            _campaign.Add(layout);
 
-            // centre: selected world + its 3 levels
-            var centre = new VisualElement { pickingMode = PickingMode.Ignore };
-            centre.style.position = Position.Absolute; centre.style.left = 160; centre.style.top = 215; centre.style.width = 300; centre.style.height = 190;
-            centre.style.alignItems = Align.Center; centre.style.justifyContent = Justify.Center;
-            _worldName = Text("", 20, Color.white, false); _worldName.style.whiteSpace = WhiteSpace.Normal; _worldName.style.unityTextAlign = TextAnchor.MiddleCenter;
-            centre.Add(_worldName);
-            _levelRow = Row(); centre.Add(_levelRow);
-            _wheel.Add(centre);
+            // right of the wheel: selected world + its levels (wrapping grid)
+            var levels = new VisualElement { pickingMode = PickingMode.Ignore };
+            levels.style.width = 560; levels.style.alignItems = Align.Center; levels.style.marginLeft = 30;
+            _worldName = Text("", 26, Color.white, false); _worldName.style.whiteSpace = WhiteSpace.Normal; _worldName.style.unityTextAlign = TextAnchor.MiddleCenter;
+            _worldName.style.marginBottom = 12;
+            levels.Add(_worldName);
+            _levelRow = Row(); _levelRow.style.flexWrap = Wrap.Wrap; _levelRow.style.width = 560;
+            levels.Add(_levelRow);
+            layout.Add(levels);
+            // keep _wheel[0] a placeholder so world buttons stay at _wheel[w + 1]
+            _wheel.Add(new VisualElement { pickingMode = PickingMode.Ignore });
 
             for (int w = 0; w < Campaign.Worlds; w++)
             {
@@ -349,7 +399,7 @@ namespace NeonShift.Client
                 var b = (Button)_wheel[w + 1];
                 bool open = Settings.Unlocked(w, 0);
                 b.style.opacity = open ? 1f : .35f;
-                b.text = $"{w + 1}\n<size=20>{Settings.WorldStars(w)}/9</size>";
+                b.text = $"{w + 1}\n<size=20>{Settings.WorldStars(w)}/{Campaign.LevelsPerWorld * 3}</size>";
                 b.style.scale = new Scale(Vector3.one * (w == _selectedWorld ? 1.12f : 1f));
             }
             _worldName.text = Loc.T(Campaign.WorldKey[_selectedWorld]);
@@ -361,7 +411,7 @@ namespace NeonShift.Client
                 bool open = Settings.Unlocked(world, i);
                 var col = new VisualElement { pickingMode = PickingMode.Ignore }; col.style.alignItems = Align.Center;
                 var b = new Button(() => { if (open) OnLevel?.Invoke(world, idx); }) { text = $"{world + 1}-{i + 1}" };
-                b.style.width = 88; b.style.height = 64; Margin(b, 4); b.style.fontSize = 22; b.style.color = Color.white;
+                b.style.width = 92; b.style.height = 64; Margin(b, 6); b.style.fontSize = 22; b.style.color = Color.white;
                 b.style.unityFontDefinition = FontDefinition.FromFont(_latin);
                 b.style.backgroundColor = new Color(.07f, .04f, .19f, .95f);
                 Border(b, 3, open ? Neon.Of(Campaign.WorldColor[world]) : Color.gray, 14);
@@ -380,8 +430,24 @@ namespace NeonShift.Client
             _serverField.style.width = 520; _serverField.style.fontSize = 28; _serverField.style.marginBottom = 14;
             _online.Add(_serverField);
             _online.Add(Btn("connect", () => { Settings.ServerAddress = _serverField.value.Trim(); OnOnline?.Invoke(Settings.ServerAddress); }, Neon.Cyan));
+            _ratingInfo = Text("", 22, Neon.Cyan, false); _online.Add(_ratingInfo);
+            _refreshers.Add(() => { _ratingInfo.text = Loc.F("ratingInfo", Progress.TierName(Progress.Rating), Progress.Rating); ApplyFont(_ratingInfo, true); });
+
+            // private rooms: create one and send the code, or join a friend's code
+            var friends = Row(); friends.style.marginTop = 10;
+            friends.Add(Btn("createRoom", () => { Settings.ServerAddress = _serverField.value.Trim(); OnCreateRoom?.Invoke(); }, Neon.Yellow, 300, 64, 22));
+            _codeField = new TextField { maxLength = 4 };
+            _codeField.style.width = 140; _codeField.style.fontSize = 30; _codeField.style.marginLeft = 12;
+            friends.Add(_codeField);
+            friends.Add(Btn("joinRoom", () => { Settings.ServerAddress = _serverField.value.Trim(); OnJoinRoom?.Invoke(_codeField.value.Trim()); }, Neon.Yellow, 300, 64, 22));
+            _online.Add(friends);
+
             _onlineStatus = Text("", 26, Neon.Yellow, false); _onlineStatus.style.marginTop = 10; _onlineStatus.style.marginBottom = 10;
+            _onlineStatus.style.whiteSpace = WhiteSpace.Normal; _onlineStatus.style.maxWidth = 1000; _onlineStatus.style.unityTextAlign = TextAnchor.MiddleCenter;
             _online.Add(_onlineStatus);
+            _shareCodeBtn = Btn("shareCode", () => OnShareRoom?.Invoke(), Neon.Cyan, 300, 64, 22);
+            _shareCodeBtn.style.display = DisplayStyle.None;
+            _online.Add(_shareCodeBtn);
             _online.Add(Btn("back", () => { OnCancelOnline?.Invoke(); Show("menu"); }, Neon.Magenta));
         }
 
@@ -389,9 +455,10 @@ namespace NeonShift.Client
         {
             _lb = Panel(new Color(.03f, .01f, .1f, .94f));
             var tabs = Row();
-            _lbTabs[0] = Btn("todayBoard", () => { _lbKind = 0; Query(); }, Neon.Cyan, 330, 64, 22);
-            _lbTabs[1] = Btn("winsBoard", () => { _lbKind = 1; Query(); }, Neon.Magenta, 330, 64, 22);
-            tabs.Add(_lbTabs[0]); tabs.Add(_lbTabs[1]); _lb.Add(tabs);
+            _lbTabs[0] = Btn("todayBoard", () => { _lbKind = 0; Query(); }, Neon.Cyan, 290, 64, 22);
+            _lbTabs[1] = Btn("winsBoard", () => { _lbKind = 1; Query(); }, Neon.Magenta, 290, 64, 22);
+            _lbTabs[4] = Btn("rankedBoard", () => { _lbKind = 2; Query(); }, Neon.Yellow, 290, 64, 22);
+            tabs.Add(_lbTabs[0]); tabs.Add(_lbTabs[1]); tabs.Add(_lbTabs[4]); _lb.Add(tabs);
             var filters = Row();
             _lbTabs[2] = Btn("world", () => { _lbCountry = false; Query(); }, Neon.Violet, 220, 52, 20);
             _lbTabs[3] = Btn("myCountry", () => { _lbCountry = true; Query(); }, Neon.Violet, 220, 52, 20);
@@ -406,9 +473,9 @@ namespace NeonShift.Client
 
         void Query()
         {
-            for (int i = 0; i < 4; i++)
+            for (int i = 0; i < 5; i++)
             {
-                bool on = i == _lbKind || (i == 2 && !_lbCountry) || (i == 3 && _lbCountry);
+                bool on = (i < 2 && i == _lbKind) || (i == 4 && _lbKind == 2) || (i == 2 && !_lbCountry) || (i == 3 && _lbCountry);
                 _lbTabs[i].style.backgroundColor = on ? new Color(.48f, .36f, 1f, .6f) : new Color(.07f, .04f, .19f, .92f);
             }
             _lbList.Clear();
@@ -438,7 +505,7 @@ namespace NeonShift.Client
                 name.style.unityFontDefinition = FontDefinition.FromFont(_arabic); left.Add(name);
                 var flag = Text(e.Country, 20, new Color(1, 1, 1, .5f), false); flag.style.marginLeft = 12; left.Add(flag);
                 row.Add(left);
-                string unit = Loc.T(kind == 0 ? "dropsUnit" : "winsUnit");
+                string unit = Loc.T(kind == 0 ? "dropsUnit" : kind == 2 ? "ratingUnit" : "winsUnit");
                 var val = Text($"{e.Value} {unit}", 26, c, true); val.text = $"{e.Value} {unit}";
                 _localized.Remove((val, $"{e.Value} {unit}"));
                 row.Add(val);
@@ -450,7 +517,18 @@ namespace NeonShift.Client
         {
             _onlineStatus.text = string.IsNullOrEmpty(key) ? "" : Loc.T(key);
             ApplyFont(_onlineStatus, true);
+            _shareCodeBtn.style.display = DisplayStyle.None;
         }
+
+        /// <summary>Shows the private room code (with a share button), or "room not found".</summary>
+        public void RoomCode(string code)
+        {
+            if (string.IsNullOrEmpty(code)) { OnlineStatus("roomNotFound"); return; }
+            _onlineStatus.text = Loc.F("roomCode", code); ApplyFont(_onlineStatus, true);
+            _shareCodeBtn.style.display = DisplayStyle.Flex;
+        }
+
+        public void RefreshMenu() => RunRefreshers();
 
         void BuildHud()
         {
@@ -481,7 +559,7 @@ namespace NeonShift.Client
             _hint.style.unityTextAlign = TextAnchor.MiddleCenter; _hint.style.marginTop = 8; middle.Add(_hint);
 
             _oppCard = Card(); _oppCard.style.alignItems = Align.FlexEnd;
-            _oppCard.Add(Text("rival", 20, new Color(1, 1, 1, .7f)));
+            _rivalLabel = Text("rival", 20, new Color(1, 1, 1, .7f)); _oppCard.Add(_rivalLabel);
             _oTime = Text("60.0", 64, Neon.Magenta, false); _oppCard.Add(_oTime);
             _oScore = Text("0", 30, Color.white, false); _oppCard.Add(_oScore);
             var mini = new VisualElement { pickingMode = PickingMode.Ignore };
@@ -533,7 +611,9 @@ namespace NeonShift.Client
             _final = Text("", 32, Color.white, false); _final.style.marginTop = 8; _final.style.marginBottom = 16;
             _overStars = Row();
             _overButtons = new VisualElement { pickingMode = PickingMode.Ignore }; _overButtons.style.alignItems = Align.Center; _overButtons.style.marginTop = 20;
-            _over.Add(_result); _over.Add(_final); _over.Add(_overStars); _over.Add(_overButtons);
+            _overButtons.style.flexDirection = FlexDirection.Row; _overButtons.style.flexWrap = Wrap.Wrap; _overButtons.style.justifyContent = Justify.Center; _overButtons.style.width = 1100;
+            _overXp = Text("", 30, Neon.Yellow, false); _overXp.style.marginTop = 10; _overXp.style.unityFontStyleAndWeight = FontStyle.Bold;
+            _over.Add(_result); _over.Add(_final); _over.Add(_overStars); _over.Add(_overXp); _over.Add(_overButtons);
         }
 
         // =====================================================================
@@ -547,7 +627,7 @@ namespace NeonShift.Client
             Vis(_over, screen == "over");
             Vis(_bottom, screen == "hud");
             if (screen != "hud") { _fogT = 0; _warnT = 0; }
-            if (screen == "menu" || screen == "settings") RunRefreshers();
+            if (screen == "menu" || screen == "settings" || screen == "online") RunRefreshers();
             if (screen == "online") OnlineStatus("");
         }
 
@@ -562,7 +642,19 @@ namespace NeonShift.Client
             _heatFill.parent.style.display = _heatLabel.style.display = solo ? DisplayStyle.None : DisplayStyle.Flex;
             _time.style.display = showTime ? DisplayStyle.Flex : DisplayStyle.None;
             _goal.text = ""; _hint.text = ""; _banner.text = ""; _sudden = false;
+            _rivalLabel.text = Loc.T("rival"); ApplyFont(_rivalLabel, true);
         }
+
+        /// <summary>Shows the rival's display name on the HUD instead of "RIVAL".</summary>
+        public void RivalName(string name)
+        {
+            if (string.IsNullOrEmpty(name)) return;
+            _rivalLabel.text = name;
+            _rivalLabel.style.unityFontDefinition = FontDefinition.FromFont(_arabic);   // names may be Arabic or Latin
+        }
+
+        /// <summary>The XP / rating line on the end screen (call after Over()).</summary>
+        public void OverXp(string text) { _overXp.text = text ?? ""; ApplyFont(_overXp, true); }
 
         public void Hint(string key) { _hint.text = string.IsNullOrEmpty(key) ? "" : Loc.T(key); ApplyFont(_hint, true); }
         public void Banner(string key) { _banner.text = string.IsNullOrEmpty(key) ? "" : Loc.T(key); ApplyFont(_banner, true); }
@@ -662,6 +754,7 @@ namespace NeonShift.Client
         public void Over(string titleKey, Color color, string subtitle, int stars, params (string key, Action action)[] buttons)
         {
             _result.text = Loc.T(titleKey); _result.style.color = color; ApplyFont(_result, true);
+            _overXp.text = "";
             _final.text = subtitle; ApplyFont(_final, true);
             _overStars.Clear();
             if (stars > 0) _overStars.Add(StarsRow(stars, 90));

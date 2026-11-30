@@ -14,9 +14,10 @@ namespace NeonShift.Client
 
         public static int Signature { get => PlayerPrefs.GetInt("ns.sig", 5); set { PlayerPrefs.SetInt("ns.sig", value); Notify(); } }
         public static Chroma SignatureColor => SignatureColors[Mathf.Clamp(Signature, 0, 5)];
-        /// <summary>0 = Neon, 1 = Ramadan Nights.</summary>
+        /// <summary>0 = Neon, 1 = Ramadan Nights, 2 = Sunset (level 5), 3 = Emerald (level 10).</summary>
         public static int Theme { get => PlayerPrefs.GetInt("ns.theme", 0); set { PlayerPrefs.SetInt("ns.theme", value); Notify(); } }
         public static bool ColorBlind { get => PlayerPrefs.GetInt("ns.cb", 0) == 1; set { PlayerPrefs.SetInt("ns.cb", value ? 1 : 0); Notify(); } }
+        public static bool Haptics { get => PlayerPrefs.GetInt("ns.haptics", 1) == 1; set { PlayerPrefs.SetInt("ns.haptics", value ? 1 : 0); Notify(); } }
         public static bool Voice { get => PlayerPrefs.GetInt("ns.voice", 1) == 1; set { PlayerPrefs.SetInt("ns.voice", value ? 1 : 0); Notify(); } }
         public static bool TutorialDone { get => PlayerPrefs.GetInt("ns.tut", 0) == 1; set { PlayerPrefs.SetInt("ns.tut", value ? 1 : 0); PlayerPrefs.Save(); } }
         /// <summary>Default server (the free tunnel address). Players can override it in the Online screen.</summary>
@@ -58,7 +59,7 @@ namespace NeonShift.Client
         public static bool Unlocked(int world, int index)
         {
             if (world == 0 && index == 0) return true;
-            int pw = index > 0 ? world : world - 1, pi = index > 0 ? index - 1 : Campaign.LevelsPerWorld - 1;
+            int pw = index > 0 ? world : world - 1, pi = index > 0 ? index - 1 : Campaign.UnlockNextWorldAt;
             return Stars(Campaign.Get(pw, pi).Id) > 0;
         }
         public static int WorldStars(int world)
