@@ -109,8 +109,8 @@ namespace NeonShift.EditorTools
             if (report.summary.result != UnityEditor.Build.Reporting.BuildResult.Succeeded) EditorApplication.Exit(1);
         }
 
-        public const string Version = "1.0.1";
-        public const int BuildNumber = 7;
+        public const string Version = "1.1.0";
+        public const int BuildNumber = 8;
 
         /// <summary>Signed Android App Bundle for Google Play. Reads ../keys/keystore.txt (kept out of git).</summary>
         [MenuItem("Neon Shift/Build Android Release (AAB for Play Store)")]
