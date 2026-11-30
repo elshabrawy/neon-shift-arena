@@ -255,15 +255,21 @@ namespace NeonShift.Client
 
         public static Mesh StarField(int count, float radius, int seed)
         {
+            // Each star is a tiny tetrahedron. (Point topology has no defined size on Metal:
+            // iOS drew every star as a huge white square.)
             var r = new System.Random(seed);
-            var v = new Vector3[count]; var idx = new int[count];
+            var v = new Vector3[count * 4]; var idx = new int[count * 12];
+            Vector3[] corner = { new Vector3(1, 1, 1), new Vector3(1, -1, -1), new Vector3(-1, 1, -1), new Vector3(-1, -1, 1) };
+            int[] faces = { 0, 1, 2, 0, 3, 1, 0, 2, 3, 1, 3, 2 };
             for (int i = 0; i < count; i++)
             {
-                v[i] = new Vector3((float)r.NextDouble() - .5f, (float)r.NextDouble() - .5f, (float)r.NextDouble() - .5f) * radius * 2;
-                idx[i] = i;
+                var c = new Vector3((float)r.NextDouble() - .5f, (float)r.NextDouble() - .5f, (float)r.NextDouble() - .5f) * radius * 2;
+                float s = .04f + .05f * (float)r.NextDouble();
+                for (int k = 0; k < 4; k++) v[i * 4 + k] = c + corner[k] * s;
+                for (int k = 0; k < 12; k++) idx[i * 12 + k] = i * 4 + faces[k];
             }
             var m = new Mesh { vertices = v };
-            m.SetIndices(idx, MeshTopology.Points, 0);
+            m.SetIndices(idx, MeshTopology.Triangles, 0);
             m.bounds = new Bounds(Vector3.zero, Vector3.one * radius * 2);
             return m;
         }

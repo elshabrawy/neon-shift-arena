@@ -110,7 +110,7 @@ namespace NeonShift.EditorTools
         }
 
         public const string Version = "1.1.0";
-        public const int BuildNumber = 8;
+        public const int BuildNumber = 9;
 
         /// <summary>Signed Android App Bundle for Google Play. Reads ../keys/keystore.txt (kept out of git).</summary>
         [MenuItem("Neon Shift/Build Android Release (AAB for Play Store)")]
