@@ -20,9 +20,15 @@ namespace NeonShift.Client
         public static bool Haptics { get => PlayerPrefs.GetInt("ns.haptics", 1) == 1; set { PlayerPrefs.SetInt("ns.haptics", value ? 1 : 0); Notify(); } }
         public static bool Voice { get => PlayerPrefs.GetInt("ns.voice", 1) == 1; set { PlayerPrefs.SetInt("ns.voice", value ? 1 : 0); Notify(); } }
         public static bool TutorialDone { get => PlayerPrefs.GetInt("ns.tut", 0) == 1; set { PlayerPrefs.SetInt("ns.tut", value ? 1 : 0); PlayerPrefs.Save(); } }
-        /// <summary>Default server (the free tunnel address). Players can override it in the Online screen.</summary>
-        public const string DefaultServer = "stallion-constr.tun.ply.gg:18008";
-        public static string ServerAddress { get => PlayerPrefs.GetString("ns.server", DefaultServer); set { PlayerPrefs.SetString("ns.server", value); PlayerPrefs.Save(); } }
+        /// <summary>Default server (AWS EC2, systemd service "neonshift"). Players can override it in the Online screen.</summary>
+        public const string DefaultServer = "16.16.224.13:9050";
+        /// <summary>Old home-PC tunnel; saved copies of it are moved to the new default.</summary>
+        const string OldTunnel = "stallion-constr.tun.ply.gg:18008";
+        public static string ServerAddress
+        {
+            get { var s = PlayerPrefs.GetString("ns.server", DefaultServer); return s == OldTunnel || s.Length == 0 ? DefaultServer : s; }
+            set { PlayerPrefs.SetString("ns.server", value); PlayerPrefs.Save(); }
+        }
 
         // ---- identity (leaderboards) ----
         public static string PlayerId

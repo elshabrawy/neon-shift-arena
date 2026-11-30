@@ -41,7 +41,8 @@ Lockstep model: both clients run the same deterministic Simulation; the server o
 - Themes: Neon / Ramadan Nights. Colour-blind shapes. Arabic + English announcer (`Resources/Voice/{en,ar}`, generated with Windows voices David/Hoda — replace with studio recordings before release).
 - Hint button uses `Solver` (also used by tests to prove every level is winnable).
 
-## Hosting 24/7 on a VPS
+## Hosting 24/7 (live: AWS EC2 16.16.224.13:9050)
+Runs as systemd service `neonshift` (`/opt/neonshift`, data in `/var/lib/neonshift`). Update: `dotnet publish server/NeonShift.Server -c Release -r linux-x64 --self-contained -p:PublishSingleFile=true`, copy the binary to `/opt/neonshift/`, `sudo systemctl restart neonshift`.
 See `host/vps/README.md` (Dockerfile at the repo root).
 
 ## Hosting for friends (free, from this PC)
